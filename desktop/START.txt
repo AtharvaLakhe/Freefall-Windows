@@ -1,0 +1,17 @@
+Freefall Voice 0.3.0 • Windows x64 preview
+https://github.com/AtharvaLakhe/freefall-voice
+
+Extract the whole folder, then open Freefall Voice.exe. Keep runtime beside it.
+You need Windows x64 with .NET Framework 4.8 and an English desktop speech recognizer for voice. You can also type.
+
+1. Leave Practice pad selected. Click START LISTENING or press F8 in the app.
+2. Say "Freefall, type hello", then pause. Say "Freefall, new line".
+3. Say "Freefall, stop listening" or press Esc in the app.
+4. Choose a running app under Control. Try Preview with "Freefall, zoom in".
+5. Background can change the selected app. Start with disposable content. Say "Freefall, cancel task" to stop a task while remaining in the session. Wait for each task to finish.
+
+The microphone starts off. During a session, Windows processes speech locally until stopped. Nearby voices can trigger actions. The app never needs a model account for the practice pad or basic offline commands. Preview still captures the selected application's visible windows and controls. A configured AI provider can receive them and the recognized command. Shortcuts requiring modifier keys can be refused in Background. Drive is disabled.
+
+If voice is unavailable, check the default microphone, Windows microphone permissions for desktop apps and English speech language components. The GitHub README covers optional models and troubleshooting.
+
+This community preview is unsigned. Based on Freefall by Walid Boulanouar and contributors. See LICENSE.txt, runtime/fonts/OFL.txt, runtime/LICENSE.txt, runtime/Rust-licenses and installed package notices.
