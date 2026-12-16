@@ -1,10 +1,15 @@
-Freefall Voice 0.5.0 • Windows x64 preview
+Freefall Voice 0.5.1 • Windows x64 preview
 https://github.com/AtharvaLakhe/freefall-voice
 
 Extract the whole folder and open Freefall Voice.exe. Keep runtime beside it.
-Voice requires .NET Framework 4.8, a microphone and an English Windows desktop speech recognizer.
+Use Windows x64, .NET Framework 4.8 and a microphone. Local Whisper speech needs an AVX2 CPU.
+Practice pad and selected-app voice use the Windows English desktop recognizer.
 
-First select the microphone you are speaking into. Check that the meter moves while listening.
+First select your microphone. Click Test mic and say "Open Brave". Look for "Matched Open Brave".
+If the words are wrong, end the test and try another microphone. No commands run during a test.
+Click End test, then Start Listening to run real commands. The curved bar shows your words as
+you speak. Click a final caption to stop listening and edit it. Already completed actions remain.
+Desktop speech runs locally. No microphone recordings are saved.
 For offline commands
 
 1. Choose My desktop and Hands-free. Click START LISTENING and choose OK.

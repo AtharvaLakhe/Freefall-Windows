@@ -92,7 +92,8 @@ sealed class Microphone : LivePcm {
     }
     internal Microphone(string name,bool probe=false){
         uint id;
-        if(!Devices().TryGetValue(name,out id))throw new IOException("Reconnect the selected microphone or select another input.");
+        if(name=="Windows default")id=UInt32.MaxValue;
+        else if(!Devices().TryGetValue(name,out id))throw new IOException("Reconnect the selected microphone or select another input.");
         var f=new Format{tag=1,channels=1,frequency=16000,bytes=32000,align=2,bits=16};
         if(probe){
             Check(waveInOpen(out handle,id,ref f,IntPtr.Zero,IntPtr.Zero,1));
@@ -184,10 +185,11 @@ partial class Freefall {
         var last=DateTime.UtcNow;
         meter=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
         meter.Tick+=(o,e)=>{
-            if(speech==null)return;
+            if(!ListeningNow)return;
             if(input!=null&&input.Error!=null){string error=input.Error;Stop();Cancel();pad.Text=error;return;}
             int value=input!=null?(int)(100*Math.Sqrt(input.TakePeak()/32768.0)):speech.AudioLevel;
             level.Value=Math.Max(value,level.Value*.68);
+            Pulse((int)level.Value);
             if(value>=4)last=DateTime.UtcNow;
             signal.Text=value>=4?"Audio in":(DateTime.UtcNow-last).TotalSeconds>5?"Check mic":"Quiet";
         };

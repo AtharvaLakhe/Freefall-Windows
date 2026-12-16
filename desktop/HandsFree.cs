@@ -19,7 +19,11 @@ partial class Freefall {
         if(directStop!=null)directStop.Cancel();
     }
     Window bar;
-    TextBlock barText;
+    TextBlock barText,caption,state;
+    ScrollViewer captionBox;
+    StackPanel wave;
+    string barStatus="";
+    string lastCaption="";
     string pending="";
     DateTime expires;
     IntPtr pendingWindow;
@@ -31,36 +35,75 @@ partial class Freefall {
         if(msg==0x312 && wp.ToInt64()==StopHotkey){handled=true;Stop();Cancel();}
         return IntPtr.Zero;
     }
-    void MicBar(bool on){
+    void MicBar(bool on,bool preview=false){
         if(!on){
             if(source!=null){
                 UnregisterHotKey(source.Handle,StopHotkey);
                 source.RemoveHook(StopMessage);
                 source=null;
             }
-            if(bar!=null){bar.Close();bar=null;barText=null;}
-            paused=false;pending="";
+            if(bar!=null){var old=bar;bar=null;old.Close();barText=caption=state=null;captionBox=null;wave=null;barStatus="";}
+            paused=false;pending="";lastCaption="";
             return;
         }
         var hwnd=new WindowInteropHelper(w).Handle;
         var candidate=HwndSource.FromHwnd(hwnd);
-        bool registered=RegisterHotKey(hwnd,StopHotkey,0x4003,0x77);
+        bool registered=!preview && RegisterHotKey(hwnd,StopHotkey,0x4003,0x77);
         if(registered){source=candidate;source.AddHook(StopMessage);}
-        var stopButton=new Button{Content="STOP",Cursor=System.Windows.Input.Cursors.Hand,Background=Brushes.Coral,Foreground=Brushes.Black,FontWeight=FontWeights.Bold,Width=66,BorderThickness=new Thickness(0),Margin=new Thickness(6)};
-        stopButton.Click+=(o,e)=>{Stop();Cancel();};
-        var host=new DockPanel();
-        DockPanel.SetDock(stopButton,Dock.Right);host.Children.Add(stopButton);
-        barText=new TextBlock{FontSize=15,FontFamily=w.FontFamily,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(15,0,0,0)};
-        host.Children.Add(barText);
-        bar=new Window{ShowActivated=false,ShowInTaskbar=false,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,
-            Width=500,Height=46,Content=host,Background=new SolidColorBrush(Color.FromRgb(27,53,81)),
-            Top=SystemParameters.WorkArea.Top+6,Left=SystemParameters.WorkArea.Left+(SystemParameters.WorkArea.Width-500)/2};
+        using(var stream=typeof(Freefall).Assembly.GetManifestResourceStream("ListeningBar.xaml"))
+            bar=(Window)System.Windows.Markup.XamlReader.Load(stream);
+        bar.FontFamily=w.FontFamily;
+        bar.Width=Math.Min(bar.Width,SystemParameters.WorkArea.Width-16);
+        bar.Top=preview?-8000:SystemParameters.WorkArea.Top+8;
+        bar.Left=preview?-8000:SystemParameters.WorkArea.Left+(SystemParameters.WorkArea.Width-bar.Width)/2;
+        barText=(TextBlock)bar.FindName("Activity");
+        caption=(TextBlock)bar.FindName("Caption");
+        caption.MouseLeftButtonUp+=(o,e)=>{
+            if(busy || directing || paused || testing || lastCaption=="")return;
+            string text=lastCaption;
+            Stop();
+            w.WindowState=WindowState.Normal;w.Activate();
+            if(command.Text.Length==0)command.Text=text;
+            command.Focus();command.SelectAll();
+            pad.Text="Listening stopped. Edit the command and press Run when ready.";
+        };
+        state=(TextBlock)bar.FindName("State");
+        wave=(StackPanel)bar.FindName("Wave");
+        captionBox=(ScrollViewer)bar.FindName("CaptionBox");
+        captionBox.ScrollChanged+=(o,e)=>{if(e.ExtentHeightChange!=0)((ScrollViewer)o).ScrollToEnd();};
+        ((Button)bar.FindName("StopButton")).Click+=(o,e)=>{Stop();Cancel();};
+        bar.Closed+=(o,e)=>{if(o==bar){bar=null;Stop();Cancel();}};
         bar.Show();
-        Report((Adaptive?"Adaptive":"Listening")+(registered?"   •   Ctrl + Alt + F8 to stop":"   •   Say “stop listening” to finish"));
+        Report((Adaptive?"Adaptive": "Hands-free")+(registered?"   •   Ctrl + Alt + F8 to stop":"   •   Say “stop listening” to finish"));
+    }
+    void ShowCaption(string words,bool partial){
+        if(paused || busy || directing || String.IsNullOrWhiteSpace(words))return;
+        words=System.Text.RegularExpressions.Regex.Replace(words.Trim(),@"\s+"," ");
+        if(caption!=null){
+            caption.Text=words;
+            lastCaption=partial?"":words;
+            caption.Cursor=partial||testing?System.Windows.Input.Cursors.Arrow:System.Windows.Input.Cursors.Hand;
+            caption.ToolTip=partial||testing?words:words+"\nClick to stop listening and edit in Freefall.";
+            captionBox.ScrollToEnd();
+            state.Text=testing?"MIC TEST":partial?"LIVE":"HEARD";
+            if(pending=="")barText.Text=testing?"No actions run":partial?"Recognizing speech…":barStatus;
+        }
+        Label("Hint").Text=words.Length>50?"…"+words.Substring(words.Length-49):words;
+    }
+    void Pulse(int value){
+        if(wave==null)return;
+        var heights=new[]{.36,.72,1,.6,.32};
+        double scaled=paused?0:Math.Min(1,value/35.0);
+        for(int i=0;i<5;i++)((FrameworkElement)wave.Children[i]).Height=4+(int)(heights[i]*22*scaled);
     }
     void Report(string message){
         pad.Text=message;
-        if(barText!=null)barText.Text=(paused?"Paused   •   ":"Mic on   •   ")+message.Replace("\r"," ").Replace("\n"," ");
+        if(barText==null)return;
+        barStatus=message.Replace("\r"," ").Replace("\n"," ");
+        barText.Text=barStatus;
+        barText.ToolTip=barStatus;
+        state.Text=testing?"MIC TEST":paused?"PAUSED":busy||directing?"WORKING":pending!=""?"CONFIRM":"LISTENING";
+        if(paused){lastCaption="";caption.Text="Say “resume listening”";caption.ToolTip=null;}
     }
     void ChooseDesktop(bool active){
         handsFree=active;app=binding="";action="Preview";service="Offline commands";model.Clear();Refresh();
@@ -71,7 +114,7 @@ partial class Freefall {
         mode.IsEnabled=true;
         mode.Content=(Adaptive?"Adaptive":"Hands-free")+"   ▾";
         Find<Border>("ModelRow").Visibility=service=="Offline commands"||service==Codex?Visibility.Collapsed:Visibility.Visible;
-        Btn("First").Content="Open YouTube in Brave";Btn("Second").Content="Open Notepad";Btn("Third").Content="Show commands";
+        Btn("First").Content="Open YouTube in Brave";Btn("Second").Content="Open Brave";Btn("Third").Content="Show commands";
         Label("PadTitle").Text="Desktop activity";
         Label("Hint").Text="Try “Open YouTube in Brave”.";
         Label("Footer").Text="No wake word needed. Say “pause listening” or “stop listening”.";
@@ -90,13 +133,14 @@ partial class Freefall {
         "Say “confirm action” within 12 seconds for a named click, Enter, paste or another sensitive shortcut. “Cancel action” dismisses it.\n\n"+
         "Select Adaptive under Mode for multi-step tasks. Start listening, bring your app forward, then say “Freefall” or “Ask” followed by your goal. Say “cancel task” to interrupt.\n\n"+
         "Pause listening  •  Resume listening  •  Stop listening\nCtrl + Alt + F8 is the global stop shortcut when available.\n\n"+
-        "Choose your microphone before listening. If the meter stays flat, check mute or change the input. To type goals, select a running app and Adaptive mode.";
+        "Use Test mic to see what Freefall hears without running actions. In a session, click a final caption to stop and edit. To type goals, select a running app and Adaptive mode.";
     async void Direct(string task,bool spoken){
         string key=Desktop.Normalize(task);
         if(key=="stop listening"){Stop();Cancel();return;}
         if(key=="cancel task"){Cancel();return;}
         if(key=="pause listening" || key=="resume listening"){
             paused=key=="pause listening";pending="";if(paused)Cancel();
+            else if(caption!=null)caption.Text="Speak a command…";
             Label("Status").Text=paused?"Paused":"Listening";
             Label("Headline").Text=paused?"Listening paused":"I’m listening!";
             Report(paused?"Say “resume listening” or “stop listening”.":"Ready for your next command.");return;
@@ -132,12 +176,13 @@ partial class Freefall {
                 return;
             }
             directing=true;
-            Report("Working on “"+task+"”");
+            Report("Running desktop command…");
             directStop=new System.Threading.CancellationTokenSource();
             var token=directStop.Token;
             string result=await Task.Run(()=>Desktop.Run(task,hwnd,confirmed,token));
+            directing=false;
             if(!closing&&!token.IsCancellationRequested)Report(result??"Command not recognized. Try “show commands” or use “Ask” with a vision model.");
-        }catch(Exception ex){if(!closing&&(directStop==null||!directStop.IsCancellationRequested))Report(ex.GetBaseException().Message);}
+        }catch(Exception ex){directing=false;if(!closing&&(directStop==null||!directStop.IsCancellationRequested))Report(ex.GetBaseException().Message);}
         finally{
             if(directStop!=null){directStop.Dispose();directStop=null;}
             directing=false;

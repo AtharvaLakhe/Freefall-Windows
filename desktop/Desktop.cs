@@ -53,7 +53,8 @@ internal static class Desktop {
         return Regex.Replace(text.Trim().ToLowerInvariant(),@"\s+"," ").TrimEnd('.','!','?')
             .Replace("you tube","youtube").Replace("git hub","github").Replace("g mail","gmail")
             .Replace("whats app","whatsapp").Replace("chat gpt","chatgpt").Replace("new-line","new line")
-            .Replace("note pad","notepad").Replace("google chrome","chrome").Replace("microsoft edge","edge");
+            .Replace("note pad","notepad").Replace("google chrome","chrome").Replace("microsoft edge","edge")
+            .Replace("open brave browser","open brave");
     }
     static string BrowserPath(string key){
         string rel=Browsers[key];
@@ -219,14 +220,30 @@ internal static class Desktop {
         string key=Normalize(text);
         var browser=Browser(text);
 #if PREVIEW
+        if(browser!=null && browser.Arguments=="" && Path.GetFileName(browser.FileName)=="brave.exe")
+            return "Preview   •   Open Brave";
         if(browser==null || browser.Arguments!="https://www.youtube.com/" || Path.GetFileName(browser.FileName)!="brave.exe")
             throw new InvalidOperationException("Unexpected preview command");
         return "Preview   •   Open https://www.youtube.com/ in Brave";
 #else
         if(browser!=null){
             token.ThrowIfCancellationRequested();
+            if(browser.Arguments==""){
+                string exe=Path.GetFileNameWithoutExtension(browser.FileName);
+                foreach(var existing in Process.GetProcessesByName(exe))using(existing){
+                    try{
+                        var hwnd=existing.MainWindowHandle;
+                        if(hwnd==IntPtr.Zero || !String.Equals(existing.MainModule.FileName,browser.FileName,StringComparison.OrdinalIgnoreCase))continue;
+                        token.ThrowIfCancellationRequested();
+                        if(IsIconic(hwnd))ShowWindowAsync(hwnd,9);
+                        if(hwnd==GetForegroundWindow()||SetForegroundWindow(hwnd))return "Switched to "+exe;
+                    }catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+                }
+                browser.Arguments="--new-window about:blank";
+            }
+            token.ThrowIfCancellationRequested();
             using(var opened=Process.Start(browser)){}
-            return "Sent to "+Path.GetFileNameWithoutExtension(browser.FileName)+"  ·  "+(browser.Arguments==""?"New window":new Uri(browser.Arguments).Host);
+            return "Sent to "+Path.GetFileNameWithoutExtension(browser.FileName)+"  ·  "+(browser.Arguments.StartsWith("--")?"New window":new Uri(browser.Arguments).Host);
         }
         var launch=Regex.Match(key,@"^(open|launch|switch to|focus) (.+)$");
         if(launch.Success)return AppCommand(launch.Groups[2].Value,launch.Groups[1].Value=="switch to"||launch.Groups[1].Value=="focus",token);

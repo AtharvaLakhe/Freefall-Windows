@@ -1,6 +1,6 @@
 # Building Freefall Voice
 
-Use Windows x64 with .NET Framework 4.8, uv, Rust stable for x86_64-pc-windows-gnu, and MinGW-w64 on PATH. The desktop build uses the .NET Framework C# compiler. The portable distribution was built with CPython 3.12.13 and Rust 1.100.1. Start in a short, fresh checkout in PowerShell. Stop if any command fails.
+Use Windows x64 with .NET Framework 4.8, uv, Rust stable for x86_64-pc-windows-gnu, CMake, Ninja and MinGW-w64 on PATH. The desktop build uses the .NET Framework C# compiler. The portable distribution was built with CPython 3.12.13 and Rust 1.100.1. Start in a short, fresh checkout in PowerShell. Stop if any command fails.
 
 ~~~powershell
 uv python install 3.12.13
@@ -12,13 +12,17 @@ $env:CARGO_TARGET_DIR = "$PWD\target"
 $env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=/build"
 cargo +stable-x86_64-pc-windows-gnu test --manifest-path clients/Cargo.toml --locked --release -p freefall-windows -p freefall-client-core
 cargo +stable-x86_64-pc-windows-gnu build --manifest-path clients/Cargo.toml --locked --release -p freefall-windows --bins
+& .\desktop\BuildSpeech.ps1 -Destination .\build -Cache .\speech-cache
 & .\desktop\Build.ps1 -Destination .\build -Checks
 $cargoPath = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
 & $python desktop/stage.py .\dist (Split-Path $python) .\packages .\target\release $cargoPath
 & .\desktop\Build.ps1 -Destination .\dist
 Copy-Item desktop\START.txt dist\
+Copy-Item -Recurse .\build\runtime\speech .\dist\runtime\speech
 & $python desktop/check_bridge.py .\dist .\target\release\freefall-fixture.exe
 ~~~
+
+BuildSpeech.ps1 verifies the pinned model and source hashes and compiles the offline speech worker for AVX2 x64. Its generated runtime/speech directory must include the executable, model, and both licenses. With these present the preview harness also sends synthesized audio through the actual speech worker, checks that interim words and mic tests cannot dispatch actions, and captures the real caption bar with browser launch intercepted.
 
 Package the entire dist folder together. The staging script includes dependency notices from the Cargo registry, so use a clean dedicated Cargo cache for distribution. It expects an empty output directory and the uv standalone Python layout.
 

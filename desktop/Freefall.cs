@@ -56,6 +56,7 @@ partial class Freefall {
         };
         target.Click+=(o,e)=>Targets();
         InitMic();
+        Btn("TestMic").Click+=(o,e)=>TestMicrophone();
         engine.Click+=(o,e)=>Menu(engine,new[]{"Offline commands",Codex,"Ollama","LM Studio","OpenAI","OpenRouter"},s=>{
             service=s;model.Clear();if(s==Codex)model.Text="default";
             if(handsFree)action=s=="Offline commands"?"Preview":"Adaptive";
@@ -160,20 +161,31 @@ partial class Freefall {
     }
 
     void Toggle(){
-        if(speech!=null){Stop();Cancel();return;}
+        if(ListeningNow){Stop();Cancel();return;}
         if(busy || !Confirm(true))return;
         StartVoice(null);
     }
     void StartVoice(Stream recording){
         try {
+            if(handsFree && recording==null && LiveSpeech.Available(SpeechFolder)){
+                StartLocalSpeech();return;
+            }
             var current=Voice.Create(handsFree,Adaptive);
             speech=current;
+            current.SpeechHypothesized+=(s,e)=>{
+                string words=e.Result.Text;
+                w.Dispatcher.BeginInvoke(new Action(()=>{
+                    if(current==speech && !closing)ShowCaption(words,true);
+                }));
+            };
             current.SpeechRecognized+=(s,e)=>{
+                string words=e.Result.Text;
                 string msg=Voice.Command(e.Result.Text,e.Result.Confidence,handsFree);
                 if(e.Result.Grammar!=null && e.Result.Grammar.Name=="goal" && msg!="" && !Voice.Local(msg))
                     msg="ask "+msg;
                 w.Dispatcher.BeginInvoke(new Action(()=>{
                     if(current!=speech || closing)return;
+                    ShowCaption(words,false);
                     if(msg==""){RepeatPrompt();return;}
                     Heard(msg);
                 }));
@@ -208,9 +220,17 @@ partial class Freefall {
     void RepeatPrompt(){
         if(busy||paused||directing||pending!="")return;
         Label("Hint").Text="Sound detected. Please repeat your command.";
-        if(barText!=null)barText.Text="Please repeat   •   Try “Open Notepad”";
+        if(barText!=null){
+            state.Text="RETRY";
+            barText.Text="No action taken";
+            lastCaption="";
+            caption.Text="Please repeat. Try “Open Brave”.";
+            caption.ToolTip=null;
+        }
     }
     void Listening(bool on) {
+        Btn("TestMic").Content=testing?"End test":"Test mic";
+        Btn("TestMic").IsEnabled=testing||(!on&&!busy);
         Btn("Microphone").IsEnabled=!on;
         Find<Grid>("Settings").IsEnabled=!on&&!busy;
         model.IsEnabled=!on&&!busy;
@@ -228,12 +248,19 @@ partial class Freefall {
         if(text.Equals("cancel task",StringComparison.OrdinalIgnoreCase)){Cancel();return;}
         if(handsFree && (paused || busy) && Desktop.Normalize(text)!="resume listening" && Desktop.Normalize(text)!="pause listening")return;
         if(busy && !handsFree)return;
-        Label("Hint").Text="Heard “"+(text.Length>38?text.Substring(0,36)+"…":text)+"”";
+        if(!handsFree)Label("Hint").Text="Heard “"+(text.Length>38?text.Substring(0,36)+"…":text)+"”";
         Submit(text,true);
     }
     void Stop(){
+        if(testing){
+            testing=false;
+            run.IsEnabled=command.IsEnabled=true;
+            foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=true;
+        }
         CancelDirect();
         var current=speech;speech=null;MicBar(false);
+        var worker=live;live=null;
+        if(worker!=null)worker.Dispose();
         CloseMic();
         if(current!=null){
             try{current.RecognizeAsyncCancel();}catch(InvalidOperationException){}
@@ -259,16 +286,17 @@ partial class Freefall {
     }
     async void Submit(string task,bool spoken,string activeApp=null,string activeBinding=null){
         task=task.Trim();
-        if(busy || closing || task=="")return;
+        if(testing || busy || closing || task=="")return;
         if(handsFree && activeApp==null){
             if(!spoken){command.Clear();task=Voice.Command(task,1,true);}
             Direct(task,spoken);return;
         }
         if(!handsFree && app==""){Practice(task);if(!spoken)command.Clear();return;}
-        if(speech==null && !Confirm(false))return;
+        if(!ListeningNow && !Confirm(false))return;
         busy=true;stopping=false;run.Content="STOP";
+        Btn("TestMic").IsEnabled=false;
         Find<Grid>("Settings").IsEnabled=model.IsEnabled=false;
-        listen.IsEnabled=speech!=null;
+        listen.IsEnabled=ListeningNow;
         foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=false;
         Label("Status").Text="Working";Report("Working on "+task);
         if(!spoken)command.Clear();
@@ -315,11 +343,12 @@ partial class Freefall {
         }catch(Exception ex){pad.Text=ex.GetBaseException().Message;}
         finally{
             child=null;busy=false;stopping=false;
+            Btn("TestMic").IsEnabled=!ListeningNow;
             run.Content="RUN";
             listen.IsEnabled=true;
-            Find<Grid>("Settings").IsEnabled=model.IsEnabled=speech==null;
+            Find<Grid>("Settings").IsEnabled=model.IsEnabled=!ListeningNow;
             foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=true;
-            Label("Status").Text=speech==null?"Mic off":paused?"Paused":"Listening";
+            Label("Status").Text=!ListeningNow?"Mic off":paused?"Paused":"Listening";
             if(handsFree && !paused)Report(pad.Text);
         }
     }

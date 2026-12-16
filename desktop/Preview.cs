@@ -37,6 +37,7 @@ partial class Freefall {
         save("home");
         action="Adaptive";service=Codex;model.Text="default";Refresh();
         save("adaptive");
+        if(LiveSpeech.Available(SpeechFolder))CheckLive(folder);
         ChooseDesktop(true);
         using(var speaker=new SpeechSynthesizer())
         using(var sample=new PacedAudio()){
@@ -98,6 +99,67 @@ partial class Freefall {
             save("off");
         }
         w.Close();
+    }
+    void CheckLive(string folder){
+        Action<string> render=name=>{
+            bar.UpdateLayout();
+            var root=(FrameworkElement)bar.Content;
+            var bmp=new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth*2),(int)Math.Ceiling(root.ActualHeight*2),192,192,PixelFormats.Pbgra32);
+            bmp.Render(root);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using(var f=File.Create(Path.Combine(folder,name+".png")))png.Save(f);
+        };
+        using(var worker=new LiveSpeech(SpeechFolder))
+        using(var speaker=new SpeechSynthesizer())
+        using(var data=new MemoryStream()){
+            speaker.SetOutputToAudioStream(data,Microphone.Pcm());
+            var request=new PromptBuilder();
+            foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Stop listening"}){
+                request.AppendBreak(TimeSpan.FromMilliseconds(500));
+                request.AppendText(text);
+                request.AppendBreak(TimeSpan.FromMilliseconds(1350));
+            }
+            speaker.Speak(request);speaker.SetOutputToNull();data.Position=0;
+            MicBar(true,true);
+            testing=true;
+            Transcript("Open Brave",1,true);
+            if(directing || !pad.Text.Contains("Matched Open Brave"))throw new Exception("Test mic triggered an action or missed the command.");
+            testing=false;
+            Transcript("It's a sunny afternoon.",.98f,true);
+            if(directing || busy)throw new Exception("Unrelated speech launched a task");
+            ShowCaption(new string('w',250),true);
+            bar.UpdateLayout();
+            if(bar.ActualHeight>110 || captionBox.ExtentHeight<=captionBox.ViewportHeight)throw new Exception("Long transcript did not scroll.");
+            int finals=0,partials=0;
+            var frame=new DispatcherFrame();
+            Exception failure=null;
+            var task=System.Threading.Tasks.Task.Run(()=>{
+                try{
+                    worker.Run(data,()=>{},(words,score,final)=>w.Dispatcher.Invoke(new Action(()=>{
+                        Console.WriteLine((final?"Final ":"Partial ")+score+" "+words);
+                        if(!final){
+                            partials++;
+                            Transcript(words,score,false);
+                            if(directing)throw new Exception("Partial words started a command");
+                            if(finals==1 && words.Length>=14 && words.Length<31){Pulse(28);render("caption-partial");}
+                            return;
+                        }
+                        if(finals==1 && pad.Text!="Preview   •   Open Brave")throw new Exception("Open Brave failed: "+pad.Text);
+                        if(finals==2 && !pad.Text.Contains("youtube.com"))throw new Exception("Follow-up failed: "+pad.Text);
+                        Transcript(words,score,true);
+                        if(finals==0){Pulse(26);render("brave-caption");}
+                        if(finals==1){Pulse(26);render("caption");}
+                        finals++;
+                    })));
+                }catch(Exception ex){failure=ex;}
+                finally{w.Dispatcher.BeginInvoke(new Action(()=>frame.Continue=false));}
+            });
+            Dispatcher.PushFrame(frame);
+            task.Wait();
+            if(failure!=null)throw failure;
+            if(finals!=3||partials==0||bar!=null)throw new Exception("Live session did not complete.");
+            Console.WriteLine("Continuous local speech, captions, browser requests and stop passed.");
+        }
     }
 }
 class Preview {
