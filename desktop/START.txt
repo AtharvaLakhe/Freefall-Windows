@@ -1,17 +1,29 @@
-Freefall Voice 0.3.0 • Windows x64 preview
+Freefall Voice 0.4.0 • Windows x64 preview
 https://github.com/AtharvaLakhe/freefall-voice
 
-Extract the whole folder, then open Freefall Voice.exe. Keep runtime beside it.
-You need Windows x64 with .NET Framework 4.8 and an English desktop speech recognizer for voice. You can also type.
+Extract the whole folder and open Freefall Voice.exe. Keep runtime beside it.
+Voice requires .NET Framework 4.8, a microphone and an English Windows desktop speech recognizer.
 
-1. Leave Practice pad selected. Click START LISTENING or press F8 in the app.
-2. Say "Freefall, type hello", then pause. Say "Freefall, new line".
-3. Say "Freefall, stop listening" or press Esc in the app.
-4. Choose a running app under Control. Try Preview with "Freefall, zoom in".
-5. Background can change the selected app. Start with disposable content. Say "Freefall, cancel task" to stop a task while remaining in the session. Wait for each task to finish.
+1. Keep My desktop and Offline selected. Click START LISTENING and choose OK.
+2. Say "Fallfree, open YouTube tab in Brave". Wait for Brave to appear.
+3. Say "scroll down", then "open Notepad". In a blank document, say "type hello".
+4. Say "stop listening", click STOP on the floating bar or press Ctrl+Alt+F8 if available.
 
-The microphone starts off. During a session, Windows processes speech locally until stopped. Nearby voices can trigger actions. The app never needs a model account for the practice pad or basic offline commands. Preview still captures the selected application's visible windows and controls. A configured AI provider can receive them and the recognized command. Shortcuts requiring modifier keys can be refused in Background. Drive is disabled.
+Speak one command at a time. No wake word is required in My desktop.
+Try "next tab", "go back", "search YouTube for jazz", "switch to Brave" or "click Play".
+For a precise click, say "show grid" and choose a square with "grid five", for example.
+Repeat to narrow it down. Say "click here" to click the center, then "confirm action".
+Say "cancel action" to dismiss a confirmation. Some shortcuts also need confirmation.
+"Pause listening" leaves the mic on for "resume listening" and "stop listening".
 
-If voice is unavailable, check the default microphone, Windows microphone permissions for desktop apps and English speech language components. The GitHub README covers optional models and troubleshooting.
+The mic starts off. Nearby voices and speaker audio can trigger commands. Watch the active window.
+Use "stop listening" before working with sensitive content. Stopping cannot undo completed actions.
+For a dry run choose Practice pad and say "Freefall, type hello". Use the wake word in that mode.
 
-This community preview is unsigned. Based on Freefall by Walid Boulanouar and contributors. See LICENSE.txt, runtime/fonts/OFL.txt, runtime/LICENSE.txt, runtime/Rust-licenses and installed package notices.
+Offline controls do not require an AI account. Websites and searches use the internet.
+For a screen-aware request, choose a vision engine and model before starting. Say "Ask" followed
+by the task. That engine may receive the active app's windows, controls and request and act in it.
+Say "cancel task" to interrupt. Some apps block automation. See the GitHub guide for details.
+
+This community preview is unsigned. Based on Freefall by Walid Boulanouar and contributors.
+See LICENSE.txt, runtime/fonts/OFL.txt, runtime/LICENSE.txt, runtime/Rust-licenses and installed package notices.

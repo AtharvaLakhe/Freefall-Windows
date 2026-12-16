@@ -2,26 +2,51 @@
 
 # Freefall Voice
 
-**Give a Windows app a voice command. Keep your hands where they are.**
+**Say “Fallfree, open YouTube tab in Brave.” Then “scroll down.” Then “open Notepad.”**
 
-[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.3.0/Freefall-Voice-0.3.0-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.3.0) · [Build from source](BUILD.md)
+[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.4.0/Freefall-Voice-0.4.0-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.4.0) · [Build from source](BUILD.md)
 
-<img src="media/preview.gif" width="730" alt="The Freefall Voice Windows app starts listening, types hello world into its practice pad, and turns off the microphone."/>
+<img src="media/preview.gif" width="730" alt="Freefall Voice previews a voice request for YouTube in Brave and demonstrates typing into the practice pad."/>
 
-Actual Windows interface captured during a test with synthesized speech. [Full-size screenshot](media/practice.png)
+Actual Windows app running on synthesized speech. The test intercepts browser launch to show the intended URL. [Full-size screenshot](media/browser.png)
 
 </div>
 
 ### Try it in a minute
 
-1. Extract the full ZIP and open **Freefall Voice.exe**. Leave the **Practice pad** selected.
-2. Click **Start listening** once, or press **F8** with Freefall in focus.
-3. Say **“Freefall, type hello”**, pause, then say **“Freefall, new line”**. Try **“Freefall, type good morning”** next.
-4. Say **“Freefall, stop listening”** or press **Esc** in the Freefall window.
+1. Extract the full ZIP and open **Freefall Voice.exe**. Keep **My desktop** and **Offline** selected.
+2. Click **Start listening** or press **F8** with Freefall in focus. Read the prompt and choose **OK**.
+3. Say **“Fallfree, open YouTube tab in Brave.”** Wait for Brave, then say **“scroll down.”** You can substitute Chrome, Edge or Firefox.
+4. Say **“open Notepad.”** With a blank document in front, say **“type hello.”**
+5. Say **“stop listening”** or click **STOP** on the floating bar. **Ctrl+Alt+F8** also works when the global shortcut is available.
 
-The mic starts off. The session keeps listening between commands, including when another app has focus. Start every request with *Freefall*. Windows recognizes English speech on the device. You can also type commands and press Enter.
+The mic starts off. In **My desktop**, both *Fallfree* and *Freefall* are optional. Speak one command at a time. The bar shows the current action, even when another window has focus. **Pause listening** keeps the microphone on for **resume listening** and **stop listening**. Nearby speech and speaker audio can trigger actions. Stop before opening sensitive content.
 
-### Work in another app
+### What can I say?
+
+| Goal | Try saying |
+| --- | --- |
+| Browse | “Open GitHub in Chrome”, “search YouTube for jazz”, “search Google for train times” |
+| Navigate tabs | “New tab”, “next tab”, “previous tab”, “go back”, “reopen tab” |
+| Change windows | “Open Calculator”, “switch to Brave”, “switch window”, “maximize window” |
+| Edit the focused field | “Type good morning”, “press tab”, “select all”, “copy”, “paste” |
+| Activate a visible control | “Click Play”, then “confirm action” |
+| Stop or get help | “Cancel action”, “pause listening”, “show commands”, “stop listening” |
+
+**Click by position.** Say **“show grid”** to divide the front window into nine squares. Say **“grid five”** to narrow in on the middle square, or choose another number. Repeat until the target is at the center. Say **“click here”**, check the position and say **“confirm action”**. Say **“hide grid”** to dismiss it.
+
+Clicks, Enter, paste, closing a tab and several editing shortcuts require **“confirm action”** within 12 seconds in the same foreground window. Check the target before confirming. Stopping cannot undo an action already sent. Typing and most navigation act immediately.
+
+Offline mode uses local English speech recognition and a set of supported commands. Opening sites and searching still use the internet. Site shortcuts include YouTube, Google, GitHub, Gmail, Google Docs, Drive, Reddit, Wikipedia, Netflix and Spotify. Specify your browser to choose it explicitly. Without a browser name Freefall tries Brave first, followed by Chrome, Edge and Firefox. App launches depend on installation and Windows registration. For switching, an exact running process name may also work. Named clicks require a unique enabled control exposed through Windows UI Automation. Some windows reject simulated input.
+
+### Ask a vision model
+
+Choose an engine and enter the vision model ID before starting a session. Bring the intended app to the front, then say **“Ask”** followed by a task such as **“Ask what is on this page.”** This can send that app's windows and controls to the selected service and allow background actions in the app. Wait for completion or say **“cancel task.”** The model works within the selected process for each request. It cannot guarantee completion in every app.
+
+### Practice or work in one selected app
+
+Use the **Freefall** wake word for each spoken request in these modes. For a dry run inside Freefall, choose **Practice pad** and say **“Freefall, type hello.”**
+
 
 Stop listening, open an app and pick its process under **Control**. Start with a blank document and **Preview**. The selection stays bound to that process until you change it. If the app restarts, select it again.
 
@@ -32,7 +57,7 @@ Stop listening, open an app and pick its process under **Control**. Start with a
 | Guide | Ask a vision model for instructions and follow them yourself. |
 | Background | Allow input to the chosen app. Try “Freefall, type hello” with a text field focused. Some apps ignore background input. |
 
-Wait for a task to finish before speaking the next one. Say **“Freefall, cancel task”** to interrupt a task and keep listening. Stopping cannot undo changes already made. Nearby voices and speaker audio can trigger commands. The app asks once per listening session before working with another app. Drive mode is disabled, and requests requiring a separate action confirmation are declined. Shortcuts with modifier keys may fail in Background.
+Wait for a task to finish before speaking the next one. Say **“Freefall, cancel task”** to interrupt a task and keep listening. Stopping cannot undo changes already made. Nearby voices and speaker audio can trigger commands. The app asks once per listening session before working with another app. Drive mode is disabled. The model bridge declines requests requiring a separate action confirmation. Shortcuts with modifier keys may fail in Background.
 
 ### Choose an engine
 

@@ -8,6 +8,14 @@ using System.Speech.Recognition;
 using System.Windows.Threading;
 
 partial class Freefall {
+    // A file recognizer otherwise dispatches stop while the UI is still rendering the first frame.
+    sealed class PacedAudio:MemoryStream {
+        public override int Read(byte[] buffer,int offset,int count){
+            int n=base.Read(buffer,offset,count);
+            if(n>80)System.Threading.Thread.Sleep(n/80);
+            return n;
+        }
+    }
     public void Capture(string folder){
         var view=(FrameworkElement)w.Content;
         Action<string> save=delegate(string name){
@@ -27,6 +35,34 @@ partial class Freefall {
         w.WindowStartupLocation=WindowStartupLocation.Manual;
         w.Show();
         save("home");
+        using(var speaker=new SpeechSynthesizer())
+        using(var sample=new PacedAudio()){
+            speaker.SetOutputToWaveStream(sample);
+            var request=new PromptBuilder();
+            request.AppendBreak(TimeSpan.FromMilliseconds(900));
+            request.AppendText("Fall free open YouTube tab in Brave");
+            request.AppendBreak(TimeSpan.FromMilliseconds(2400));
+            request.AppendText("stop listening");
+            request.AppendBreak(TimeSpan.FromMilliseconds(1500));
+            speaker.Speak(request);speaker.SetOutputToNull();sample.Position=0;
+            StartVoice(sample);
+            if(speech==null)throw new Exception(pad.Text);
+            save("ready");
+            var loop=new DispatcherFrame();
+            int ticks=0;
+            var timeout=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(20)};
+            bool match=false;
+            timeout.Tick+=(s,a)=>{
+                if(++ticks>500 || speech==null){loop.Continue=false;return;}
+                if(!match && pad.Text.Contains("https://www.youtube.com/ in Brave")){
+                    match=true;save("browser");
+                }
+            };
+            timeout.Start();Dispatcher.PushFrame(loop);timeout.Stop();
+            if(!match || speech!=null)throw new Exception("Desktop preview failed: "+pad.Text);
+            Console.WriteLine("WPF recognized the Brave request and stopped. Browser launch suppressed.");
+        }
+        ChooseDesktop(false);
         using(var synth=new SpeechSynthesizer())
         using(var wav=new MemoryStream()){
             synth.SetOutputToWaveStream(wav);
@@ -62,8 +98,11 @@ partial class Freefall {
     }
 }
 class Preview {
-    [STAThread] public static void Main(string[] args){
-        var ui=new Application();
-        new Freefall().Capture(args[0]);
+    [STAThread] public static int Main(string[] args){
+        try{
+            var ui=new Application();
+            new Freefall().Capture(args[0]);
+            return 0;
+        }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
     }
 }

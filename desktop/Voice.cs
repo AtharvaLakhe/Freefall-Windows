@@ -5,27 +5,35 @@ using System.Text.RegularExpressions;
 
 internal static class Voice {
     internal const float Minimum = .64f;
-    internal static string Command(string text, float confidence) {
-        var match = Regex.Match(text.Trim(), @"^free\s*fall[\s,]+(.+)$",RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!match.Success) return "";
-        string command = match.Groups[1].Value.Trim().TrimEnd('.', '?', '!');
+    internal static string Command(string text, float confidence, bool handsFree=false) {
+        var match = Regex.Match(text.Trim(), @"^(?:free\s*fall|fall\s*free)[\s,]+(.+)$",RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success && !handsFree) return "";
+        string command = (match.Success ? match.Groups[1].Value : text).Trim().TrimEnd('.', '?', '!');
         if (command.Equals("new-line",StringComparison.OrdinalIgnoreCase)) command = "new line";
         if (command.Equals("stop listening", StringComparison.OrdinalIgnoreCase)) return "stop listening";
         return confidence >= Minimum ? command : "";
     }
-    internal static SpeechRecognitionEngine Create() {
+    internal static SpeechRecognitionEngine Create(bool handsFree=false) {
         var info = SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName=="en");
         if(info==null) throw new InvalidOperationException("Install an English speech pack in Windows Language settings, then reopen Freefall.");
         var engine = new SpeechRecognitionEngine(info);
         try {
             var fixedCommands = new GrammarBuilder { Culture=info.Culture };
-            fixedCommands.Append("free fall");
+            var wake = new Choices("free fall","fall free");
+            fixedCommands.Append(new GrammarBuilder(wake){Culture=info.Culture},handsFree?0:1,1);
             fixedCommands.Append(new Choices("stop listening","cancel task","type hello","type hello world","type good morning",
                 "new line","clear pad","undo","scroll up","scroll down","zoom in","zoom out","press enter","press tab",
                 "press space","press escape","press backspace","next tab","previous tab","page up","page down"));
             engine.LoadGrammar(new Grammar(fixedCommands){Name="shortcuts",Priority=5});
+            if(handsFree){
+                var desktop = new GrammarBuilder{Culture=info.Culture};
+                desktop.Append(new GrammarBuilder(wake){Culture=info.Culture},0,1);
+                desktop.Append(new Choices(Desktop.Phrases().Except(new[]{"undo","zoom in","zoom out","press enter","press tab","press space","press escape","press backspace","next tab","previous tab","page up","page down","new line"}).Distinct().ToArray()));
+                engine.LoadGrammar(new Grammar(desktop){Name="desktop",Priority=6});
+            }
             var open = new GrammarBuilder { Culture=info.Culture };
-            open.Append("free fall");
+            open.Append(new GrammarBuilder(wake){Culture=info.Culture},handsFree?0:1,1);
+            if(handsFree)open.Append(new Choices("open","launch","go to","visit","switch to","focus","search you tube for","search google for","search for","type","dictate","write","click","ask"));
             open.AppendDictation();
             try { engine.LoadGrammar(new Grammar(open){Name="tasks"}); }
             catch (Exception ex) {

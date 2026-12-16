@@ -67,7 +67,7 @@ partial class Freefall {
         }
         Btn("Help").Click+=(o,e)=>{
             Stop();
-            MessageBox.Show(w,"1. Choose Practice pad or an open app. Start listening with F8 or the green button.\n\n2. Begin each request with “Freefall” and pause between requests. Try “Freefall, type hello” and “Freefall, new line”. The practice pad understands type, new line and clear pad.\n\n3. For an app, Preview plans actions. Guide uses a model for advice. Background can change the app. Offline commands include scroll down, press tab and type hello. Shortcuts with modifier keys may be refused.\n\n4. Say “Freefall, cancel task” or “Freefall, stop listening”. Esc stops both while this window is active. F8 toggles listening here.\n\nSpeech uses Windows’ English recognizer. Model services can receive images and text from the selected app. Use a local vision model or configure OPENAI_API_KEY or OPENROUTER_API_KEY before launch.","Freefall Voice • Quick guide");
+            MessageBox.Show(w,HelpText,"Freefall Voice • Quick guide");
         };
         w.Closing+=(o,e)=>{closing=true;Stop();Cancel();};
         Refresh();
@@ -88,7 +88,8 @@ partial class Freefall {
     }
     void Targets(){
         var items=new List<KeyValuePair<string,Action>>();
-        items.Add(new KeyValuePair<string,Action>("Practice pad",()=>{app=binding="";Refresh();}));
+        items.Add(new KeyValuePair<string,Action>("My desktop",()=>ChooseDesktop(true)));
+        items.Add(new KeyValuePair<string,Action>("Practice pad",()=>ChooseDesktop(false)));
         int myId=Process.GetCurrentProcess().Id;
         foreach(var process in Process.GetProcesses()) using(process) {
             try {
@@ -96,7 +97,7 @@ partial class Freefall {
                 var name=process.ProcessName+".exe";
                 var key=process.Id+":"+process.StartTime.ToUniversalTime().ToFileTimeUtc();
                 items.Add(new KeyValuePair<string,Action>(name+"   ·   "+process.Id,()=>{
-                    app=name;binding=key;action="Preview";Refresh();
+                    handsFree=false;app=name;binding=key;action="Preview";Refresh();
                 }));
             } catch(System.ComponentModel.Win32Exception){} catch(InvalidOperationException){} catch(NotSupportedException){}
         }
@@ -104,6 +105,8 @@ partial class Freefall {
     }
     void Refresh(){
         bool practice=app=="";
+        Btn("First").Content="Type hello";
+        Label("Hint").Text="Try “Freefall, type hello” after starting.";
         target.Content=(practice?"Practice pad":app.Length>17?app.Substring(0,15)+"…":app)+"   ▾";
         target.ToolTip=practice?"Choose an app":app+"  "+binding.Split(':')[0];
         engine.Content=practice?"Built-in":(service=="Offline commands"?"Offline":service)+"   ▾";
@@ -117,8 +120,14 @@ partial class Freefall {
             (service=="Offline commands"?"Offline commands use the selected app only.":service+" receives the task, app image and controls.")+
             (action=="Background"?" Background can click and type.":" This mode sends no input.");
         pad.Text=practice?(draft.Length==0?"Try a command above. Nothing leaves this pad.":draft):"Ready for "+app+".";
+        if(handsFree)DesktopFields();
     }
     bool Confirm(bool continuous) {
+        if(handsFree){
+            string note="While listening, nearby voices and speaker audio can open websites and apps, send shortcuts, click controls and type into the foreground app. Speak one command at a time. Say stop listening to finish.";
+            if(service!="Offline commands")note+="\n\nEach Ask request may share the active app’s windows, text and controls with "+service+" and act in that app.";
+            return MessageBox.Show(w,note,"Start hands-free control",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK;
+        }
         if(app=="")return true;
         if(service!="Offline commands" && String.IsNullOrWhiteSpace(model.Text)){pad.Text="Enter a vision model ID first.";return false;}
         if(service=="Offline commands" && action=="Guide"){pad.Text="Guide needs a vision model. Choose one under Engine or use Preview.";return false;}
@@ -136,13 +145,13 @@ partial class Freefall {
     }
     void StartVoice(Stream recording){
         try {
-            var current=Voice.Create();
+            var current=Voice.Create(handsFree);
             speech=current;
             current.SpeechRecognized+=(s,e)=>{
-                string msg=Voice.Command(e.Result.Text,e.Result.Confidence);
+                string msg=Voice.Command(e.Result.Text,e.Result.Confidence,handsFree);
                 w.Dispatcher.BeginInvoke(new Action(()=>{
                     if(current!=speech || closing)return;
-                    if(msg==""){if(!busy)Label("Hint").Text="Please repeat that after “Freefall”.";return;}
+                    if(msg==""){if(!busy && !paused)Label("Hint").Text="Please repeat that command.";return;}
                     Heard(msg);
                 }));
             };
@@ -155,7 +164,9 @@ partial class Freefall {
             else current.SetInputToWaveStream(recording);
             current.RecognizeAsync(RecognizeMode.Multiple);
             Listening(true);
-            if(current.Grammars.Count<2)Label("Hint").Text="Short commands only. Try “Freefall, type hello”.";
+            if(handsFree&&recording==null)MicBar(true);
+            if(handsFree && current.Grammars.Count<3)Label("Hint").Text="Shortcuts only. Windows dictation is unavailable.";
+            if(!handsFree && current.Grammars.Count<2)Label("Hint").Text="Short commands only. Try “Freefall, type hello”.";
         }catch(Exception ex){
             Stop();pad.Text="Could not start listening. Check your microphone and installed English speech pack. "+ex.GetBaseException().Message;
         }
@@ -166,6 +177,7 @@ partial class Freefall {
         Label("Headline").Text=on?"I’m listening!":"Ready when you are!";
         Label("MicText").Text=on?"STOP LISTENING":"START LISTENING";
         Label("Hint").Text=on?"Say “Freefall” before each command.":"Try “Freefall, type hello” after starting.";
+        if(handsFree)Label("Hint").Text=on?"No wake word needed. Say “stop listening” to finish.":"Try “Open YouTube in Brave”.";
         Label("Status").Text=on?"Listening":"Mic off";
         listen.Background=new SolidColorBrush(on?Color.FromRgb(255,177,151):Color.FromRgb(118,223,18));
         listen.BorderBrush=new SolidColorBrush(on?Color.FromRgb(238,113,89):Color.FromRgb(77,178,9));
@@ -173,12 +185,14 @@ partial class Freefall {
     void Heard(string text){
         if(text.Equals("stop listening",StringComparison.OrdinalIgnoreCase)){Stop();Cancel();return;}
         if(text.Equals("cancel task",StringComparison.OrdinalIgnoreCase)){Cancel();return;}
-        if(busy)return;
+        if(handsFree && (paused || busy) && Desktop.Normalize(text)!="resume listening" && Desktop.Normalize(text)!="pause listening")return;
+        if(busy && !handsFree)return;
         Label("Hint").Text="Heard “"+(text.Length>38?text.Substring(0,36)+"…":text)+"”";
         Submit(text,true);
     }
     void Stop(){
-        var current=speech;speech=null;
+        CancelDirect();
+        var current=speech;speech=null;MicBar(false);
         if(current!=null){
             try{current.RecognizeAsyncCancel();}catch(InvalidOperationException){}
             current.Dispose();
@@ -186,6 +200,7 @@ partial class Freefall {
         Listening(false);
     }
     void Cancel(){
+        CancelDirect();
         var p=child;
         if(!busy || p==null || stopping)return;
         stopping=true;Label("Status").Text="Stopping";
@@ -200,16 +215,20 @@ partial class Freefall {
         if(draft.Length>16000)draft=draft.Substring(draft.Length-16000);
         pad.Text=draft;pad.ScrollToEnd();
     }
-    async void Submit(string task,bool spoken){
+    async void Submit(string task,bool spoken,string activeApp=null,string activeBinding=null){
         task=task.Trim();
         if(busy || closing || task=="")return;
-        if(app==""){Practice(task);if(!spoken)command.Clear();return;}
+        if(handsFree && activeApp==null){
+            if(!spoken){command.Clear();task=Voice.Command(task,1,true);}
+            Direct(task,spoken);return;
+        }
+        if(!handsFree && app==""){Practice(task);if(!spoken)command.Clear();return;}
         if(speech==null && !Confirm(false))return;
         busy=true;stopping=false;run.Content="STOP";
         Find<Grid>("Settings").IsEnabled=model.IsEnabled=false;
         listen.IsEnabled=speech!=null;
         foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=false;
-        Label("Status").Text="Working";pad.Text=task;
+        Label("Status").Text="Working";Report("Working on "+task);
         if(!spoken)command.Clear();
         try {
             string runtime=Path.Combine(Base,"runtime");
@@ -217,8 +236,8 @@ partial class Freefall {
                 WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
                 RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
             };
-            info.EnvironmentVariables["FREEFALL_VOICE_TARGET"]=binding;
-            var payload=new JavaScriptSerializer().Serialize(new[]{service,model.Text,app,action,task})+"\n";
+            info.EnvironmentVariables["FREEFALL_VOICE_TARGET"]=activeBinding??binding;
+            var payload=new JavaScriptSerializer().Serialize(new[]{service,model.Text,activeApp??app,activeApp==null?action:"Background",task})+"\n";
             using(var p=Process.Start(info)){
                 child=p;
                 var output=p.StandardOutput.ReadToEndAsync();
@@ -240,7 +259,8 @@ partial class Freefall {
             listen.IsEnabled=true;
             Find<Grid>("Settings").IsEnabled=model.IsEnabled=speech==null;
             foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=true;
-            Label("Status").Text=speech==null?"Mic off":"Listening";
+            Label("Status").Text=speech==null?"Mic off":paused?"Paused":"Listening";
+            if(handsFree && !paused)Report(pad.Text);
         }
     }
 }
