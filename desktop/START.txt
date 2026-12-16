@@ -1,10 +1,13 @@
-Freefall Voice 0.4.0 • Windows x64 preview
+Freefall Voice 0.5.0 • Windows x64 preview
 https://github.com/AtharvaLakhe/freefall-voice
 
 Extract the whole folder and open Freefall Voice.exe. Keep runtime beside it.
 Voice requires .NET Framework 4.8, a microphone and an English Windows desktop speech recognizer.
 
-1. Keep My desktop and Offline selected. Click START LISTENING and choose OK.
+First select the microphone you are speaking into. Check that the meter moves while listening.
+For offline commands
+
+1. Choose My desktop and Hands-free. Click START LISTENING and choose OK.
 2. Say "Fallfree, open YouTube tab in Brave". Wait for Brave to appear.
 3. Say "scroll down", then "open Notepad". In a blank document, say "type hello".
 4. Say "stop listening", click STOP on the floating bar or press Ctrl+Alt+F8 if available.
@@ -21,9 +24,22 @@ Use "stop listening" before working with sensitive content. Stopping cannot undo
 For a dry run choose Practice pad and say "Freefall, type hello". Use the wake word in that mode.
 
 Offline controls do not require an AI account. Websites and searches use the internet.
-For a screen-aware request, choose a vision engine and model before starting. Say "Ask" followed
-by the task. That engine may receive the active app's windows, controls and request and act in it.
-Say "cancel task" to interrupt. Some apps block automation. See the GitHub guide for details.
+
+For multi-step goals
+
+1. Choose My desktop and Adaptive. ChatGPT (Codex) uses the signed-in Microsoft Store Codex app.
+2. Click START LISTENING. Approve screen sharing and cursor control for this session.
+3. Bring your app to the front. Work on a copy of your document.
+4. Say "Freefall, make the photo warmer using a new adjustment layer". You can also use "Ask".
+5. Keep the app in front and wait while Freefall checks the screen after changes.
+
+Say "cancel task" or press Esc twice during a task to interrupt. Say "stop listening" when done.
+The model may receive visible windows, text and controls of that app and the recognized task.
+It can move the cursor and type without asking at every step. Check results yourself.
+Windows may block some apps. Some actions are refused. Account limits and fees may apply.
+For a typed goal, select a running app under Control, select Adaptive and enter the request.
+The local microphone preference is saved in microphone.txt when the folder is writable.
+Remove start-adaptive.txt if present to start in offline mode.
 
 This community preview is unsigned. Based on Freefall by Walid Boulanouar and contributors.
 See LICENSE.txt, runtime/fonts/OFL.txt, runtime/LICENSE.txt, runtime/Rust-licenses and installed package notices.

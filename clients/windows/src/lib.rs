@@ -55,7 +55,8 @@ pub fn disclosure(a: &Args) -> String {
 pub fn main() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // The desktop launcher keeps requests out of process listings.
-    if args.first().is_some_and(|flag| flag == "--stdin-text") {
+    let from_launcher = args.first().is_some_and(|flag| flag == "--stdin-text");
+    if from_launcher {
         use std::io::Read;
         let mut text = String::new();
         if std::io::stdin().take(32769).read_to_string(&mut text).is_err()
@@ -68,7 +69,9 @@ pub fn main() -> i32 {
         args.push("--text".into());
         args.push(text);
     }
-    let a = match runner::parse_args(&args) {
+    let consent = from_launcher && std::env::var("FREEFALL_LAUNCH_TOKEN").is_ok_and(|s| s.len() >= 40)
+        && std::env::var("FREEFALL_DRIVE_TARGET").is_ok_and(|s| !s.is_empty() && Some(s)==std::env::var("FREEFALL_VOICE_TARGET").ok());
+    let a = match runner::parse_session(&args,consent) {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");

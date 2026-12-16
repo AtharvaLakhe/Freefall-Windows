@@ -229,6 +229,14 @@ impl Accessibility for WinAx {
             None
         };
         let act = uia::plan_act(&e, action, current.as_deref(), self.background)?;
+        // Recheck focus after potentially slow accessibility reads.
+        if !self.background {
+            // SAFETY: GetForegroundWindow is a read-only query.
+            let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+            if !super::input::owned_by(front, target) {
+                return Err("Drive stopped because the selected app lost focus".into());
+            }
+        }
         // SAFETY: pattern calls on a live element of the bound target.
         unsafe {
             match &act {

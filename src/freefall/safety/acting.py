@@ -58,6 +58,8 @@ class LockUnavailable(AgentActing):
 
 def lock_path() -> Path:
     """Fixed per user: a run cannot pick another lock with --data-dir."""
+    if os.name=="nt" and os.getenv("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "Freefall Voice" / FILE_NAME
     return Path.home() / ".freefall" / FILE_NAME
 
 

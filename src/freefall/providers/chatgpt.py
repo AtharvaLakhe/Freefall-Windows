@@ -36,6 +36,7 @@ One app-server process is shared per event loop and binary.
 from __future__ import annotations
 
 import asyncio
+from functools import lru_cache
 import atexit
 import json
 import os
@@ -54,8 +55,8 @@ MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
 
 TOOL_DESCRIPTION = (
-    "Hand Freefall the next command lines to run on the user's Mac. Each string is one command in the "
-    'Freefall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
+    "Hand Freefall the next command lines for the current operating system. Each string is one command in the "
+    'Freefall grammar from your instructions (for example: press tab, click 412 230, type "hello", '
     'done "summary"). Freefall checks every line with its safety gate before anything happens.'
 )
 TOOL_SPEC: dict[str, Any] = {
@@ -149,8 +150,43 @@ def _candidate_dirs(home: Path) -> list[str]:
     return dirs
 
 
+@lru_cache(maxsize=1)
+def windows_codex() -> str | None:
+    """Resolve only the installed Store package. Never search PATH or invoke a wrapper."""
+    import ctypes
+    system=ctypes.create_unicode_buffer(32768)
+    length=ctypes.windll.kernel32.GetSystemDirectoryW(system,len(system))
+    if not 0 < length < len(system):
+        return None
+    shell=Path(system.value)/"WindowsPowerShell/v1.0/powershell.exe"
+    verify=r"""
+    $ErrorActionPreference='Stop'
+    $pkg=Get-AppxPackage -Name OpenAI.Codex | Where-Object { $_.PublisherId -eq '2p2nqsd0c76g0' -and $_.Status -eq 'Ok' -and $_.SignatureKind -eq 'Store' }
+    if (@($pkg).Count -ne 1) {exit 2}
+    $path=Join-Path $pkg.InstallLocation 'app\resources\codex.exe'
+    $cert=Get-AuthenticodeSignature -LiteralPath $path
+    if ($cert.Status -ne 'Valid' -or $cert.SignerCertificate.Subject -notlike '*OpenAI OpCo*') {exit 3}
+    [Console]::OutputEncoding=[Text.Encoding]::UTF8
+    [Console]::Write($path)
+    """
+    try:
+        check=subprocess.run([str(shell),"-NoProfile","-NonInteractive","-Command",verify],
+            cwd=system.value,stdin=subprocess.DEVNULL,capture_output=True,timeout=20,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            env={k:v for k,v in os.environ.items() if k in {"WINDIR","SYSTEMROOT","SYSTEMDRIVE","PROGRAMFILES",
+                "USERPROFILE","TEMP","TMP","LOCALAPPDATA","APPDATA","PROGRAMDATA","USERNAME","OS","PROCESSOR_ARCHITECTURE"}})
+        exe=Path(check.stdout.decode("utf-8-sig").strip())
+        if check.returncode == 0 and exe.is_absolute() and exe.name.lower()=="codex.exe" and exe.is_file():
+            return str(exe)
+    except (ValueError,OSError,subprocess.SubprocessError):
+        pass
+    return None
+
+
 def ownership_issue() -> str | None:
     """Windows needs a native ownership check before we can trust a CLI."""
+    if os.name=="nt":
+        return "Freefall needs the signed Microsoft Store installation of OpenAI Codex for Windows."
     if not hasattr(os, "getuid"):
         return (
             "Freefall could not find a trusted Codex CLI because file ownership checks "
@@ -213,6 +249,8 @@ def find_codex(config: Any = None, env: dict[str, str] | None = None, home: Path
     current-folder entries are skipped). Every candidate must pass
     `trusted_executable`. Callers keep the returned path and use it for every
     Codex command they run."""
+    if os.name=="nt":
+        return windows_codex()
     if ownership_issue():
         return None
     env = os.environ if env is None else env
@@ -262,6 +300,11 @@ def child_env(codex: str, env: dict[str, str] | None = None, home: Path | None =
     `#!/usr/bin/env node`), the usual install folders and the system ones."""
     env = os.environ if env is None else env
     out = {k: v for k, v in env.items() if k in _ENV_KEEP or k.startswith("LC_")}
+    if os.name=="nt":
+        out.update({k:v for k,v in env.items() if k in {"WINDIR","SYSTEMROOT","SYSTEMDRIVE","USERPROFILE","APPDATA",
+            "LOCALAPPDATA","USERNAME","PROGRAMFILES","PROGRAMDATA","TEMP","TMP","OS","PROCESSOR_ARCHITECTURE"}})
+        out["PATH"]=os.pathsep.join([str(Path(codex).parent),str(Path(env["SYSTEMROOT"])/"System32")])
+        return out
     folders = [
         os.path.dirname(codex),
         os.path.dirname(os.path.realpath(codex)),
@@ -284,6 +327,7 @@ def _run(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess | 
             argv,
             capture_output=True,
             text=True,
+            encoding="utf-8", errors="replace", creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),
             timeout=timeout,
             stdin=subprocess.DEVNULL,
             env=child_env(argv[0]),
@@ -456,6 +500,7 @@ class ProcessTransport(Transport):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 limit=32 * 1024 * 1024,
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),
             )
         except OSError as exc:
             raise ProviderError(f"could not start the Codex CLI ({exc.strerror or exc})") from exc

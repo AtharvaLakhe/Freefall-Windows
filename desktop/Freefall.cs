@@ -55,10 +55,18 @@ partial class Freefall {
             if(e.Key==Key.F8 && !e.IsRepeat){Toggle();e.Handled=true;}
         };
         target.Click+=(o,e)=>Targets();
-        engine.Click+=(o,e)=>Menu(engine,new[]{"Offline commands","Ollama","LM Studio","OpenAI","OpenRouter"},s=>{
-            service=s;model.Clear();Refresh();
+        InitMic();
+        engine.Click+=(o,e)=>Menu(engine,new[]{"Offline commands",Codex,"Ollama","LM Studio","OpenAI","OpenRouter"},s=>{
+            service=s;model.Clear();if(s==Codex)model.Text="default";
+            if(handsFree)action=s=="Offline commands"?"Preview":"Adaptive";
+            if(s=="Offline commands"&&action=="Adaptive")action="Preview";
+            Refresh();
         });
-        mode.Click+=(o,e)=>Menu(mode,new[]{"Preview","Guide","Background"},s=>{action=s;Refresh();});
+        mode.Click+=(o,e)=>Menu(mode,handsFree?new[]{"Hands-free","Adaptive"}:new[]{"Preview","Guide","Background","Adaptive"},s=>{
+            if(s=="Adaptive"&&service=="Offline commands"){service=Codex;model.Text="default";}
+            if(s=="Hands-free"){service="Offline commands";model.Clear();}
+            action=s;Refresh();
+        });
         listen.Click+=(o,e)=>Toggle();
         run.Click+=(o,e)=>{if(busy)Cancel();else Submit(command.Text,false);};
         foreach(string name in new[]{"First","Second","Third"}) {
@@ -70,6 +78,8 @@ partial class Freefall {
             MessageBox.Show(w,HelpText,"Freefall Voice • Quick guide");
         };
         w.Closing+=(o,e)=>{closing=true;Stop();Cancel();};
+        // A local startup preference selects the mode, never starts a session.
+        if(File.Exists(Path.Combine(Base,"start-adaptive.txt"))){action="Adaptive";service=Codex;model.Text="default";}
         Refresh();
     }
     void Menu(Button b,IEnumerable<string> labels,Action<string> choose) {
@@ -112,17 +122,28 @@ partial class Freefall {
         engine.Content=practice?"Built-in":(service=="Offline commands"?"Offline":service)+"   ▾";
         mode.Content=practice?"Practice":action+"   ▾";
         mode.IsEnabled=engine.IsEnabled=!practice;
-        Find<Border>("ModelRow").Visibility=practice || service=="Offline commands"?Visibility.Collapsed:Visibility.Visible;
+        Find<Border>("ModelRow").Visibility=practice || service=="Offline commands" || service==Codex?Visibility.Collapsed:Visibility.Visible;
         Btn("Second").Content=practice?"New line":"Scroll down";
         Btn("Third").Content=practice?"Clear pad":"Press tab";
         Label("PadTitle").Text=practice?"Practice pad":"Activity";
         Label("Footer").Text=practice?"Speech stays on this PC. Say “Freefall, stop listening” to switch off.":
             (service=="Offline commands"?"Offline commands use the selected app only.":service+" receives the task, app image and controls.")+
-            (action=="Background"?" Background can click and type.":" This mode sends no input.");
+            (action=="Adaptive"?" Adaptive controls the mouse and keyboard in this app.":action=="Background"?" Background can click and type.":" This mode sends no input.");
         pad.Text=practice?(draft.Length==0?"Try a command above. Nothing leaves this pad.":draft):"Ready for "+app+".";
         if(handsFree)DesktopFields();
     }
     bool Confirm(bool continuous) {
+        if(action=="Adaptive" && (service=="Offline commands" || String.IsNullOrWhiteSpace(model.Text))){
+            pad.Text="Choose ChatGPT (Codex) or enter a vision model ID first.";return false;
+        }
+        if(action=="Adaptive"){
+            string scope=handsFree?"the app in front when you say “Freefall” or “Ask”":app;
+            string note="Allow Freefall to use the mouse and keyboard in "+scope+" "+(continuous?"until you stop listening?":"for this task?")+
+                "\n\n"+service+" may receive your request, that app’s visible windows, text and controls. Account usage limits or costs may apply. Ordinary steps run automatically and can change your work."+
+                (continuous?"\n\nNearby speech can trigger actions. Say “cancel task” or “stop listening”.":"")+
+                "\n\nStay with your PC. Press Esc twice during a task to interrupt. Keep a backup of important work.";
+            return MessageBox.Show(w,note,"Allow Adaptive control",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK;
+        }
         if(handsFree){
             string note="While listening, nearby voices and speaker audio can open websites and apps, send shortcuts, click controls and type into the foreground app. Speak one command at a time. Say stop listening to finish.";
             if(service!="Offline commands")note+="\n\nEach Ask request may share the active app’s windows, text and controls with "+service+" and act in that app.";
@@ -145,39 +166,59 @@ partial class Freefall {
     }
     void StartVoice(Stream recording){
         try {
-            var current=Voice.Create(handsFree);
+            var current=Voice.Create(handsFree,Adaptive);
             speech=current;
             current.SpeechRecognized+=(s,e)=>{
                 string msg=Voice.Command(e.Result.Text,e.Result.Confidence,handsFree);
+                if(e.Result.Grammar!=null && e.Result.Grammar.Name=="goal" && msg!="" && !Voice.Local(msg))
+                    msg="ask "+msg;
                 w.Dispatcher.BeginInvoke(new Action(()=>{
                     if(current!=speech || closing)return;
-                    if(msg==""){if(!busy && !paused)Label("Hint").Text="Please repeat that command.";return;}
+                    if(msg==""){RepeatPrompt();return;}
                     Heard(msg);
                 }));
             };
+            current.SpeechRecognitionRejected+=(s,e)=>w.Dispatcher.BeginInvoke(new Action(()=>{
+                if(current==speech && !closing)RepeatPrompt();
+            }));
             current.RecognizeCompleted+=(s,e)=>w.Dispatcher.BeginInvoke(new Action(()=>{
                 if(current!=speech || closing)return;
+                var problem=input==null?null:input.Error;
                 Stop();Cancel();
-                pad.Text=e.Error==null?"Voice session ended. Check the microphone.":e.Error.Message;
+                pad.Text=problem??(e.Error==null?"Voice session ended. Check the microphone.":e.Error.Message);
             }));
-            if(recording==null)current.SetInputToDefaultAudioDevice();
-            else current.SetInputToWaveStream(recording);
+            if(recording!=null)current.SetInputToWaveStream(recording);
+            else if(microphone==DefaultMic)current.SetInputToDefaultAudioDevice();
+            else {
+                input=new Microphone(microphone);
+                current.SetInputToAudioStream(input,Microphone.Pcm());
+            }
             current.RecognizeAsync(RecognizeMode.Multiple);
             Listening(true);
+            if(recording==null)StartMeter();
+            else Label("Signal").Text="Simulated";
             if(handsFree&&recording==null)MicBar(true);
-            if(handsFree && current.Grammars.Count<3)Label("Hint").Text="Shortcuts only. Windows dictation is unavailable.";
+            if(Adaptive && !current.Grammars.Any(g=>g.Name=="goal"))Label("Hint").Text="Use “Ask” for goals. Check Windows English dictation.";
+            if(handsFree && !current.Grammars.Any(g=>g.Name=="tasks"))Label("Hint").Text="Shortcuts only. Windows dictation is unavailable.";
             if(!handsFree && current.Grammars.Count<2)Label("Hint").Text="Short commands only. Try “Freefall, type hello”.";
         }catch(Exception ex){
             Stop();pad.Text="Could not start listening. Check your microphone and installed English speech pack. "+ex.GetBaseException().Message;
         }
     }
+    void RepeatPrompt(){
+        if(busy||paused||directing||pending!="")return;
+        Label("Hint").Text="Sound detected. Please repeat your command.";
+        if(barText!=null)barText.Text="Please repeat   •   Try “Open Notepad”";
+    }
     void Listening(bool on) {
+        Btn("Microphone").IsEnabled=!on;
         Find<Grid>("Settings").IsEnabled=!on&&!busy;
         model.IsEnabled=!on&&!busy;
         Label("Headline").Text=on?"I’m listening!":"Ready when you are!";
         Label("MicText").Text=on?"STOP LISTENING":"START LISTENING";
         Label("Hint").Text=on?"Say “Freefall” before each command.":"Try “Freefall, type hello” after starting.";
         if(handsFree)Label("Hint").Text=on?"No wake word needed. Say “stop listening” to finish.":"Try “Open YouTube in Brave”.";
+        if(Adaptive)Label("Hint").Text="Say “Freefall” followed by your goal.";
         Label("Status").Text=on?"Listening":"Mic off";
         listen.Background=new SolidColorBrush(on?Color.FromRgb(255,177,151):Color.FromRgb(118,223,18));
         listen.BorderBrush=new SolidColorBrush(on?Color.FromRgb(238,113,89):Color.FromRgb(77,178,9));
@@ -193,6 +234,7 @@ partial class Freefall {
     void Stop(){
         CancelDirect();
         var current=speech;speech=null;MicBar(false);
+        CloseMic();
         if(current!=null){
             try{current.RecognizeAsyncCancel();}catch(InvalidOperationException){}
             current.Dispose();
@@ -237,11 +279,29 @@ partial class Freefall {
                 RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
             };
             info.EnvironmentVariables["FREEFALL_VOICE_TARGET"]=activeBinding??binding;
-            var payload=new JavaScriptSerializer().Serialize(new[]{service,model.Text,activeApp??app,activeApp==null?action:"Background",task})+"\n";
+            info.EnvironmentVariables.Remove("FREEFALL_DRIVE_TARGET");
+            if(action=="Adaptive"){
+                if(activeBinding==null)Desktop.FocusSelection(binding);
+                info.EnvironmentVariables["FREEFALL_DRIVE_TARGET"]=activeBinding??binding;
+                Report("Working in "+(activeApp??app)+"   •   Esc twice to interrupt");
+            }
+            var payload=new JavaScriptSerializer().Serialize(new[]{service,model.Text,activeApp??app,activeApp==null||Adaptive?action:"Background",task})+"\n";
             using(var p=Process.Start(info)){
                 child=p;
                 var output=p.StandardOutput.ReadToEndAsync();
-                var errors=p.StandardError.ReadToEndAsync();
+                bool verified=false;
+                var errors=Task.Run(async ()=>{
+                    string line;
+                    while((line=await p.StandardError.ReadLineAsync())!=null){
+                        if(!line.StartsWith("FREEFALL_STEP="))continue;
+                        string step=line.Substring("FREEFALL_STEP=".Length);
+                        if(step=="verified"){verified=true;continue;}
+                        int n;
+                        if(step!="review" && !Int32.TryParse(step,out n))continue;
+                        string status=(step=="review"?"Checking the result":"Step "+step+"   •   "+(activeApp??app))+"   •   Esc twice to interrupt";
+                        await w.Dispatcher.InvokeAsync(new Action(()=>{if(!closing&&!stopping&&child==p)Report(status);}));
+                    }
+                });
                 var bytes=Encoding.UTF8.GetBytes(payload);
                 p.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
                 p.StandardInput.BaseStream.Flush();
@@ -250,7 +310,7 @@ partial class Freefall {
                 await errors;
                 if(stopping)pad.Text="Stopped.";
                 else if(p.ExitCode!=0)pad.Text=answer.Length==0?"The task could not start. Check the runtime folder.":answer;
-                else pad.Text=answer;
+                else pad.Text=verified?"Visual check passed. "+answer:answer;
             }
         }catch(Exception ex){pad.Text=ex.GetBaseException().Message;}
         finally{

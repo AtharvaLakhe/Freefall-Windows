@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 
 partial class Freefall {
+    const string Codex="ChatGPT (Codex)";
+    bool Adaptive {get{return handsFree && action=="Adaptive";}}
     bool handsFree=true, paused, directing;
     System.Threading.CancellationTokenSource directStop;
     void CancelDirect(){
@@ -54,7 +56,7 @@ partial class Freefall {
             Width=500,Height=46,Content=host,Background=new SolidColorBrush(Color.FromRgb(27,53,81)),
             Top=SystemParameters.WorkArea.Top+6,Left=SystemParameters.WorkArea.Left+(SystemParameters.WorkArea.Width-500)/2};
         bar.Show();
-        Report(registered?"Listening   •   Ctrl + Alt + F8 to stop":"Listening   •   Say “stop listening” to finish");
+        Report((Adaptive?"Adaptive":"Listening")+(registered?"   •   Ctrl + Alt + F8 to stop":"   •   Say “stop listening” to finish"));
     }
     void Report(string message){
         pad.Text=message;
@@ -66,21 +68,29 @@ partial class Freefall {
     void DesktopFields(){
         target.Content="My desktop   ▾";target.ToolTip="Control the foreground app";
         engine.IsEnabled=true;engine.Content=(service=="Offline commands"?"Offline":service)+"   ▾";
-        mode.Content="Hands-free";
-        Find<Border>("ModelRow").Visibility=service=="Offline commands"?Visibility.Collapsed:Visibility.Visible;
+        mode.IsEnabled=true;
+        mode.Content=(Adaptive?"Adaptive":"Hands-free")+"   ▾";
+        Find<Border>("ModelRow").Visibility=service=="Offline commands"||service==Codex?Visibility.Collapsed:Visibility.Visible;
         Btn("First").Content="Open YouTube in Brave";Btn("Second").Content="Open Notepad";Btn("Third").Content="Show commands";
         Label("PadTitle").Text="Desktop activity";
         Label("Hint").Text="Try “Open YouTube in Brave”.";
         Label("Footer").Text="No wake word needed. Say “pause listening” or “stop listening”.";
         Report("Start listening, then speak one command at a time. Choose Practice pad under Control for a dry run.");
+        if(Adaptive){
+            Label("Hint").Text="Say “Freefall” followed by your goal.";
+            Label("Footer").Text=service+" can see the active app and control its cursor. Say “cancel task” to interrupt.";
+            Report("Start listening, bring your app forward, then say “Freefall, make the photo warmer on a new layer.” To type a goal, select its app under Control first.");
+        }else{
+            Label("Footer").Text="For open-ended goals, choose Adaptive under Mode. Say “stop listening” to finish.";
+        }
     }
     const string HelpText="Start listening once, then speak naturally. “Freefall” and “Fallfree” are optional in My desktop.\n\n"+
         "Open YouTube tab in Brave  •  Search YouTube for jazz\nOpen Notepad  •  Switch to Brave  •  Switch window\nNew tab  •  Next tab  •  Go back  •  Refresh  •  Zoom in\nType hello  •  Press tab  •  Scroll down  •  Click Play\n\n"+
         "Say “show grid”, then “grid five” to zoom into the middle. Pick another number to narrow it down, then “click here” for the center. Say “hide grid” to dismiss.\n\n"+
         "Say “confirm action” within 12 seconds for a named click, Enter, paste or another sensitive shortcut. “Cancel action” dismisses it.\n\n"+
-        "Choose a vision engine and say “Ask” followed by a request about the foreground app. Wait for the task to finish. “Cancel task” stops a model task.\n\n"+
+        "Select Adaptive under Mode for multi-step tasks. Start listening, bring your app forward, then say “Freefall” or “Ask” followed by your goal. Say “cancel task” to interrupt.\n\n"+
         "Pause listening  •  Resume listening  •  Stop listening\nCtrl + Alt + F8 is the global stop shortcut when available.\n\n"+
-        "Other Control choices use a wake word. Practice pad handles simple typing. A selected app supports Preview, Guide and Background.";
+        "Choose your microphone before listening. If the meter stays flat, check mute or change the input. To type goals, select a running app and Adaptive mode.";
     async void Direct(string task,bool spoken){
         string key=Desktop.Normalize(task);
         if(key=="stop listening"){Stop();Cancel();return;}
@@ -110,6 +120,9 @@ partial class Freefall {
             Report("Say “confirm action” within 12s   •   "+key);return;
         }
         try{
+            if(Adaptive && !spoken && (key.StartsWith("ask ") || !Voice.Local(task) && !key.StartsWith("open "))){
+                Report("For a typed goal, choose the running app under Control, then Adaptive under Mode.");return;
+            }
             if(key.StartsWith("ask ")){
                 if(service=="Offline commands" || String.IsNullOrWhiteSpace(model.Text)){Report("Choose an AI engine and vision model before starting an Ask session.");return;}
                 using(var p=Desktop.Target(hwnd)){

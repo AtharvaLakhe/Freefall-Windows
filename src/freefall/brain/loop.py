@@ -129,6 +129,7 @@ class BrainConfig:
     app_response_timeout_s: float = 1.5
     dry_run: bool = True
     verify_done: bool = True
+    visual_review: bool = False
     done_threshold: float = 0.5  # step_done below this: keep going, or report unverified
     # After a turn that acted but did not say done, ask step_done about the
     # whole task while the next planner turn starts; at or above this the task
@@ -1979,6 +1980,10 @@ class Brain:
         frame = self.ring.newest()
         if frame is None:
             return None
+        if self.cfg.visual_review:
+            from .verify_windows import review
+            self._report_step("review")
+            return await review(self.provider, self.task, summary, self._initial_frame, frame)
         answers = await self._decide(
             [dq.step_done()],
             text=f"Task: {self.task}\nExpected effect: {summary}" + await self._app_state(frame),
@@ -2013,6 +2018,10 @@ class Brain:
         Guide); AgentActing when another run holds it."""
         return acting() if not self.cfg.dry_run and not self.cfg.guide else nullcontext()
 
+    def _report_step(self, step):
+        if self.cfg.visual_review:
+            print("FREEFALL_STEP=" + str(step), file=sys.stderr, flush=True)
+
     async def _run(self, task: str) -> RunResult:
         self.task = task
         start = self.clock.now()
@@ -2026,6 +2035,7 @@ class Brain:
         if first is None:
             return RunResult("error", error="no frames captured (Screen Recording permission?)")
         utterance = self.transcript[-1] if self.transcript else task
+        self._initial_frame = self.ring.newest() or first
         await self.ground_target(utterance, self.ring.newest() or first)
         result = RunResult("max_turns")
         turn = 0
@@ -2049,6 +2059,7 @@ class Brain:
                 self.interrupted.clear()
                 self.feedback.append("The user interrupted; re-check the screen before acting.")
             turn += 1
+            self._report_step(turn)
             early = None
             if (
                 self._turn_mutated
@@ -2163,7 +2174,8 @@ class Brain:
                 if self.cfg.verify_done and not self.cfg.dry_run and p is None:
                     # The action may have succeeded. A missing verdict is no reason to repeat it.
                     result.status, result.summary = "unverified", summary
-                    result.error = "model said done but step_done returned no verdict"
+                    result.error = ("I could not verify the result visually. Please check the app before retrying."
+                                    if self.cfg.visual_review else "model said done but step_done returned no verdict")
                     break
                 if p is not None and p < self.cfg.done_threshold:
                     # Verification already waited for the screen. Count this

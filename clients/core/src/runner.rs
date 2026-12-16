@@ -30,6 +30,11 @@ pub struct Args {
 }
 
 pub fn parse_args(args: &[String]) -> Result<Args, String> {
+    parse_session(args, false)
+}
+
+/// Only the WPF launcher uses this after its session consent dialog.
+pub fn parse_session(args: &[String], desktop_consent: bool) -> Result<Args, String> {
     let mut a = Args {
         brain: DEFAULT_BRAIN_URL.into(),
         text: None,
@@ -52,15 +57,9 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    // TODO(drive): drive stays refused until (1) a consent flow exists and
-    // (2) the drive fixes from the #55 review have run on a real Windows
-    // desktop: held keys left out of the modifier guard and released on Esc
-    // twice, takeover, a cut-short SendInput and exit (plan::Held,
-    // Input::release_all, Client's Drop); takeover firing while a batch runs
-    // (Client::poll_user before every command); drive points and keys
-    // refused outside the target in Private mode (keys::require_on_target).
-    // All are built and tested with fakes; none has run on Windows yet.
-    if a.mode == Mode::Drive {
+    if a.mode == Mode::Drive && (!desktop_consent || a.fake || a.text.is_none()
+        || a.private.as_deref().is_none_or(|name| name.trim().is_empty())
+        || !a.brain.starts_with("ws://127.0.0.1:")) {
         return Err("drive mode needs the app's consent flow, which this headless client does not have".into());
     }
     if a.text.as_ref().is_some_and(|text| text.trim().is_empty()) {
@@ -167,6 +166,15 @@ pub fn run_with_output(
     }
     let mut cfg = ClientConfig::new(client_name);
     cfg.mode = a.mode;
+    if cfg.mode == Mode::Drive {
+        let binding = format!("{}:{}", hooks.target.pid, hooks.target.start_time);
+        cfg.drive_consent = a.private.is_some() && !a.fake && cfg.platform.as_deref() == Some("windows")
+            && std::env::var("FREEFALL_VOICE_TARGET").as_deref() == Ok(binding.as_str())
+            && std::env::var("FREEFALL_DRIVE_TARGET").as_deref() == Ok(binding.as_str());
+        if !cfg.drive_consent {
+            return Err("Drive needs current desktop consent for one app".into());
+        }
+    }
     if let Some(name) = &a.private {
         // Select once. Capture still checks the bound instance on every frame.
         let display = if cfg.platform.as_deref() == Some("windows") {
@@ -285,6 +293,17 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn consent_is_private_and_needs_a_task() {
+        let mut args = s(&["--mode","drive","--text","edit"]);
+        assert!(parse_session(&args,true).is_err());
+        args.extend(s(&["--private","editor.exe"]));
+        assert!(parse_session(&args,false).is_err());
+        assert!(parse_session(&args,true).is_ok());
+        args.push("--fake".into());
+        assert!(parse_session(&args,true).is_err());
     }
 
     #[test]

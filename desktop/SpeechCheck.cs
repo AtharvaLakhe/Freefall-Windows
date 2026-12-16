@@ -4,7 +4,33 @@ using System.Speech.Synthesis;
 using System.Speech.Recognition;
 
 class SpeechCheck {
+    sealed class SimulatedMic:LivePcm {
+        readonly Stream data;
+        internal SimulatedMic(Stream audio){data=audio;}
+        public override long Position{get{return data.Position;}set{throw new NotSupportedException();}}
+        public override int Read(byte[] dst,int offset,int count){return data.Read(dst,offset,count);}
+    }
     [STAThread] static void Main() {
+        foreach(var name in Microphone.Devices().Keys){
+            using(var probe=new Microphone(name,true))Console.WriteLine("PCM format supported: "+name);
+        }
+        using(var adaptive=Voice.Create(true,true))
+        using(var audio=new MemoryStream())
+        using(var synth=new SpeechSynthesizer()){
+            if(adaptive.Grammars.Count<4)throw new Exception("Adaptive speech grammar unavailable");
+            synth.SetOutputToAudioStream(audio,Microphone.Pcm());
+            var sentence=new PromptBuilder();
+            sentence.AppendBreak(TimeSpan.FromMilliseconds(1100));
+            sentence.AppendText("Free fall make this picture warmer on a new layer");
+            sentence.AppendBreak(TimeSpan.FromMilliseconds(1200));
+            synth.Speak(sentence);synth.SetOutputToNull();audio.Position=0;
+            adaptive.SetInputToAudioStream(new SimulatedMic(audio),Microphone.Pcm());
+            var result=adaptive.Recognize(TimeSpan.FromSeconds(8));
+            if(result==null || result.Grammar.Name!="goal" ||
+                Voice.Command(result.Text,result.Confidence,true).ToLowerInvariant()!="make this picture warmer on a new layer")
+                throw new Exception("Could not recognize an open-ended task from the simulated microphone.");
+            Console.WriteLine("Synthetic live PCM input: "+result.Text);
+        }
         var area=new System.Windows.Rect(-300,20,900,600);
         if(Freefall.Cell(area,4)!=new System.Windows.Rect(0,220,300,200) ||
             Freefall.Cell(area,8)!=new System.Windows.Rect(300,420,300,200) ||

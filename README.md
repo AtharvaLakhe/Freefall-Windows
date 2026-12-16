@@ -2,9 +2,9 @@
 
 # Freefall Voice
 
-**Say “Fallfree, open YouTube tab in Brave.” Then “scroll down.” Then “open Notepad.”**
+**Voice control for Windows. Use quick offline commands or give Adaptive mode a goal.**
 
-[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.4.0/Freefall-Voice-0.4.0-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.4.0) · [Build from source](BUILD.md)
+[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.5.0/Freefall-Voice-0.5.0-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.5.0) · [Build from source](BUILD.md)
 
 <img src="media/preview.gif" width="730" alt="Freefall Voice previews a voice request for YouTube in Brave and demonstrates typing into the practice pad."/>
 
@@ -12,7 +12,21 @@ Actual Windows app running on synthesized speech. The test intercepts browser la
 
 </div>
 
-### Try it in a minute
+### Give Freefall a goal
+
+1. Extract the entire ZIP and open **Freefall Voice.exe**. Pick the microphone you actually use, including your headset if applicable.
+2. Keep **My desktop** and choose **Adaptive** under **Mode**. This selects **ChatGPT (Codex)**. You need the signed-in Microsoft Store version of Codex on Windows. You can also select another vision engine.
+3. Click **Start listening** and review the request for screen and cursor control. The meter should move when you speak. Bring your target app to the front and keep it there.
+4. Say **“Freefall, make this photo warmer using a new adjustment layer.”** Or **“Ask the app to center this heading and make it bold.”** These are example requests. The model decides which controls to use from the screen.
+5. Follow progress on the floating bar. Say **“cancel task”** to interrupt or **“stop listening”** to switch off the mic. Press **Esc twice** during a task to interrupt the native client.
+
+[See the Adaptive controls](media/adaptive.png). For a typed request, select the running app under **Control**, choose **Adaptive**, enter your goal and click **Run**.
+
+**What Adaptive can do.** It can inspect one app's visible windows and accessible controls, use the real mouse and keyboard, and plan again from an updated view. Each task is bound to an app process, with a limit of 24 planning turns or five minutes. Routine actions run after session approval. Actions flagged for additional confirmation are declined. Simple direct commands retain their own confirmation rules.
+
+**Before you use it.** Work on a copy and stay at the PC. A vision provider can receive screenshots of the app's windows, interface text and your task. Model errors, nearby voices or unexpected UI changes can cause unwanted edits. A final visual check compares the initial and latest view when the planner claims success. This can miss mistakes. Review the result before saving. An unverified result may already include changes.
+
+### Try offline commands
 
 1. Extract the full ZIP and open **Freefall Voice.exe**. Keep **My desktop** and **Offline** selected.
 2. Click **Start listening** or press **F8** with Freefall in focus. Read the prompt and choose **OK**.
@@ -39,10 +53,6 @@ Clicks, Enter, paste, closing a tab and several editing shortcuts require **“c
 
 Offline mode uses local English speech recognition and a set of supported commands. Opening sites and searching still use the internet. Site shortcuts include YouTube, Google, GitHub, Gmail, Google Docs, Drive, Reddit, Wikipedia, Netflix and Spotify. Specify your browser to choose it explicitly. Without a browser name Freefall tries Brave first, followed by Chrome, Edge and Firefox. App launches depend on installation and Windows registration. For switching, an exact running process name may also work. Named clicks require a unique enabled control exposed through Windows UI Automation. Some windows reject simulated input.
 
-### Ask a vision model
-
-Choose an engine and enter the vision model ID before starting a session. Bring the intended app to the front, then say **“Ask”** followed by a task such as **“Ask what is on this page.”** This can send that app's windows and controls to the selected service and allow background actions in the app. Wait for completion or say **“cancel task.”** The model works within the selected process for each request. It cannot guarantee completion in every app.
-
 ### Practice or work in one selected app
 
 Use the **Freefall** wake word for each spoken request in these modes. For a dry run inside Freefall, choose **Practice pad** and say **“Freefall, type hello.”**
@@ -57,10 +67,11 @@ Stop listening, open an app and pick its process under **Control**. Start with a
 | Guide | Ask a vision model for instructions and follow them yourself. |
 | Background | Allow input to the chosen app. Try “Freefall, type hello” with a text field focused. Some apps ignore background input. |
 
-Wait for a task to finish before speaking the next one. Say **“Freefall, cancel task”** to interrupt a task and keep listening. Stopping cannot undo changes already made. Nearby voices and speaker audio can trigger commands. The app asks once per listening session before working with another app. Drive mode is disabled. The model bridge declines requests requiring a separate action confirmation. Shortcuts with modifier keys may fail in Background.
+Wait for a task to finish before speaking the next one. Say **“Freefall, cancel task”** to interrupt a task and keep listening. Stopping cannot undo changes already made. Nearby voices and speaker audio can trigger commands. The app asks once per listening session before working with another app. The model bridge declines requests requiring a separate action confirmation. Shortcuts with modifier keys may fail in Background.
 
 ### Choose an engine
 
+- **ChatGPT (Codex)** uses a signed Windows Store installation and its existing sign-in. Usage counts against your account limits. Freefall validates the package and CLI signature before connecting. It uses the CLI for model planning with shell execution and MCP servers disabled.
 - **Offline commands** handle short instructions such as “scroll down”, “press tab” and “type hello” without a model account.
 - **Ollama** and **LM Studio** use local endpoints on ports 11434 and 1234 respectively. Start your server and enter the exact vision model ID.
 - **OpenAI** and **OpenRouter** use the corresponding Windows environment variable, `OPENAI_API_KEY` or `OPENROUTER_API_KEY`. Restart the app after setting it. Provider charges may apply.
@@ -69,7 +80,7 @@ When you target another process, Freefall can read its visible windows and acces
 
 ### Compatibility
 
-This unsigned Windows x64 preview uses .NET Framework 4.8, a default microphone and an English Windows desktop speech recognizer. The ZIP includes the native client and Python runtime. If speech is unavailable, check the input device, microphone access for desktop apps and installed speech language components. Typed input still works. Dictation support varies by speech pack.
+This unsigned Windows x64 preview uses .NET Framework 4.8, a default microphone and an English Windows desktop speech recognizer. The ZIP includes the native client and Python runtime. Choose the specific headset under **Microphone** if the Windows default hears the wrong device. A flat meter means you should check the selected input, hardware mute and connection. If the meter moves but words are missed, try **“Open Notepad”** first. Use **“Freefall”** or **“Ask”** for open-ended goals in Adaptive. If speech is unavailable, check the input device, microphone access for desktop apps and installed speech language components. Typed input still works. Dictation support varies by speech pack.
 
 [Report a problem](https://github.com/AtharvaLakhe/freefall-voice/issues) with your Windows version, mode and a reproducible example. Leave out private screenshots, keys and transcripts.
 

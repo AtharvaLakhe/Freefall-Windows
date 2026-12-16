@@ -110,6 +110,20 @@ internal static class Desktop {
         }
         return p;
     }
+    internal static void FocusSelection(string binding){
+        var parts=binding.Split(':');
+        using(var p=Process.GetProcessById(Int32.Parse(parts[0]))){
+            if(p.StartTime.ToUniversalTime().ToFileTimeUtc().ToString()!=parts[1]||p.MainWindowHandle==IntPtr.Zero)
+                throw new InvalidOperationException("Choose the running app again.");
+            var hwnd=p.MainWindowHandle;
+            if(IsIconic(hwnd))ShowWindowAsync(hwnd,9);
+            if(GetForegroundWindow()!=hwnd && !SetForegroundWindow(hwnd))
+                throw new InvalidOperationException("Bring the selected app forward and try again.");
+            using(var check=Target(hwnd)){
+                if(check.Id!=p.Id)throw new InvalidOperationException("App changed. Choose it again.");
+            }
+        }
+    }
     static string AppCommand(string name,bool onlySwitch,CancellationToken token){
         string exe;
         if(!Apps.TryGetValue(name,out exe))exe=name;

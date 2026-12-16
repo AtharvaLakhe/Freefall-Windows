@@ -35,6 +35,9 @@ partial class Freefall {
         w.WindowStartupLocation=WindowStartupLocation.Manual;
         w.Show();
         save("home");
+        action="Adaptive";service=Codex;model.Text="default";Refresh();
+        save("adaptive");
+        ChooseDesktop(true);
         using(var speaker=new SpeechSynthesizer())
         using(var sample=new PacedAudio()){
             speaker.SetOutputToWaveStream(sample);

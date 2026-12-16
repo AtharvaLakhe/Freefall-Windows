@@ -853,6 +853,7 @@ class Session:
             telemetry=self.telemetry,
             config=BrainConfig(
                 dry_run=self.mode == "dry-run",
+                visual_review=self.mode=="drive" and self.platform=="windows" and bool(self.target_app),
                 max_turns=cfg.turns_for(self.mode),
                 max_seconds=cfg.max_seconds,
                 max_tokens=cfg.max_tokens,
@@ -1043,6 +1044,8 @@ class Session:
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
             if result.status in ("done", "asked"):
+                if b.cfg.visual_review and result.status=="done" and result.summary and result.verified_p==1.0:
+                    print("FREEFALL_STEP=verified", file=sys.stderr, flush=True)
                 self.tasks.note(result.summary or result.status, t.id)
                 if getattr(b, "recording", None) is not None:
                     candidate = b.recording.candidate(result.status)

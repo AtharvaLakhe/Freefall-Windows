@@ -24,6 +24,17 @@ Package the entire dist folder together. The staging script includes dependency 
 
 ## What the checks cover
 
-The core and Windows suites exercise the protocol, privacy filters, keyboard and mouse planning, process selection and the local Python service. Four gated live desktop tests are omitted from the count of 112. The desktop speech checks require Brave installed, a compatible English voice and an English desktop speech recognizer. The voice test sends synthesized English audio to Windows Speech Recognition in continuous mode. It tests wake phrase filtering, eleven successive commands, grid coordinates, cancellation and the local Brave launch request. The preview build intercepts browser launch before it can open a tab. The preview harness runs the WPF application with generated speech, captures its actual views in media, and checks that text reaches the practice pad and listening stops. The bridge test opens only the bundled Win32 fixture, verifies a preview and checks rejection of a changed process identity.
+The core and Windows suites exercise the protocol, privacy filters, keyboard and mouse planning, process selection and the local Python service. The live desktop tests are gated separately. The desktop speech checks require Brave installed, a compatible English voice and an English desktop speech recognizer. The voice test sends synthesized English audio to Windows Speech Recognition in continuous mode. It checks an open-ended request on a simulated live PCM stream, wake phrase filtering, eleven successive commands, grid coordinates, cancellation and the local Brave launch request. The preview build intercepts browser launch before it can open a tab. The preview harness runs the WPF application with generated speech, captures its actual views in media, and checks that text reaches the practice pad and listening stops. The bridge test opens only the bundled Win32 fixture, verifies a preview and checks rejection of a changed process identity.
 
 These tests do not exercise a physical microphone, real browser navigation, desktop clicks, external AI accounts, every speech pack or general compatibility with arbitrary Windows apps. The Windows release is unsigned. The original Freefall packaging scripts and macOS notes are historical upstream material. Use the instructions above for this edition.
+
+## Optional model integration check
+
+The following test uses the signed-in Codex account and sends only generated test screens and a sample goal to the model. It may consume account usage. The fixture uses the fake input backend. A blue tile moves after one correct click and turns green after a second correct click. The check exercises replanning, the visual verdict and the session consent gate.
+
+~~~powershell
+cargo +stable-x86_64-pc-windows-gnu build --manifest-path clients/Cargo.toml --locked --release -p freefall-windows --example voice_fixture
+& $python desktop/check_adaptive.py .\target\release\examples\voice_fixture.exe
+~~~
+
+Keep the example binary, personal microphone.txt and start-adaptive.txt out of public ZIPs. The public build starts offline with the microphone off.

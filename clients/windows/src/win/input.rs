@@ -40,7 +40,7 @@ fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
 }
 
 /// The window is the bound instance's (same pid, same start time).
-fn owned_by(h: HWND, target: TargetBinding) -> bool {
+pub(super) fn owned_by(h: HWND, target: TargetBinding) -> bool {
     !h.0.is_null() && probe::pid_of(h) == target.pid && probe::start_time(target.pid) == Some(target.start_time)
 }
 
@@ -223,6 +223,9 @@ impl WinInput {
                 let _ = GetCursorPos(&mut cursor);
                 (cursor, GetForegroundWindow())
             };
+            if !owned_by(front, target) {
+                return Err("Drive stopped because the selected app lost focus".into());
+            }
             let on_target = |x: f64, y: f64| {
                 // SAFETY: a plain query; the window is checked against the target.
                 owned_by(
