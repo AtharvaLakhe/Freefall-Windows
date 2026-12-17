@@ -4,7 +4,7 @@
 
 **Voice control for Windows. Use quick offline commands or give Adaptive mode a goal.**
 
-[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.5.1/Freefall-Voice-0.5.1-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.5.1) · [Build from source](BUILD.md)
+[**Download for Windows x64**](https://github.com/AtharvaLakhe/freefall-voice/releases/download/v0.6.0/Freefall-Voice-0.6.0-win-x64.zip) · [Release notes and checksum](https://github.com/AtharvaLakhe/freefall-voice/releases/tag/v0.6.0) · [Build from source](BUILD.md)
 
 <img src="media/preview.gif" width="730" alt="Freefall Voice previews a voice request for YouTube in Brave and demonstrates typing into the practice pad."/>
 
@@ -22,6 +22,16 @@ To control your PC, click **End test**, then **Start listening** and approve the
 
 In **My desktop**, the portable build runs [Whisper](https://github.com/openai/whisper) locally using [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and a quantized English model. Use an AVX2-capable CPU. Audio passes through memory and is never written to a recording file. Adaptive requests can still send recognized text and the selected app's screen to the chosen model. The speech model downloads during the build and is included in the ZIP.
 
+### Try a voice conversation
+
+<img src="media/new-tab.png" width="552" alt="Windows preview recognizing Open a new tab in Brave and showing its new tab plan"/>
+
+Say **“Jarvis, open a new tab in Brave.”** After the reply, say **“Open another one.”** For 90 seconds, browser requests can use the browser from your last spoken browser command. Named new tabs open a blank page. You can also combine a request into one step, like **“Open Brave and search YouTube for jazz.”**
+
+**“Jarvis, what time is it?”** works offline. With **Adaptive** and **ChatGPT (Codex)**, try **“Jarvis, explain why the sky is blue.”** General questions such as this send the question text to Codex with no screenshot or desktop controls. Answers can be wrong and have no live web access. For a task involving the screen, give a direct instruction.
+
+Use **Jarvis** or **Hey Jarvis** for spoken replies in the bundled desktop recognizer. The app suppresses microphone input during playback. Wait for **LISTENING** before speaking again. Use the **STOP** button to interrupt playback. The voice is your Windows system voice.
+
 ### Give Freefall a goal
 
 1. Extract the entire ZIP and open **Freefall Voice.exe**. Pick the microphone you actually use, including your headset if applicable.
@@ -31,6 +41,8 @@ In **My desktop**, the portable build runs [Whisper](https://github.com/openai/w
 5. Follow progress on the floating bar. Say **“cancel task”** to interrupt or **“stop listening”** to switch off the mic. Press **Esc twice** during a task to interrupt the native client.
 
 [See the Adaptive controls](media/adaptive.png). For a typed request, select the running app under **Control**, choose **Adaptive**, enter your goal and click **Run**.
+
+After a verified spoken task, try **“Jarvis, now soften the shadows.”** Follow-ups starting with words such as “now” or “also” can include your last verified request in that same app window for up to two minutes. Pausing or stopping clears this context and the remembered browser. Changing documents inside a window can change the target, so check the document before speaking.
 
 **What Adaptive can do.** It can inspect one app's visible windows and accessible controls, use the real mouse and keyboard, and plan again from an updated view. Each task is bound to an app process, with a limit of 24 planning turns or five minutes. Routine actions run after session approval. Actions flagged for additional confirmation are declined. Simple direct commands retain their own confirmation rules.
 

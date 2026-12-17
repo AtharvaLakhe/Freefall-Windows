@@ -102,7 +102,7 @@ partial class Freefall {
         barStatus=message.Replace("\r"," ").Replace("\n"," ");
         barText.Text=barStatus;
         barText.ToolTip=barStatus;
-        state.Text=testing?"MIC TEST":paused?"PAUSED":busy||directing?"WORKING":pending!=""?"CONFIRM":"LISTENING";
+        state.Text=testing?"MIC TEST":paused?"PAUSED":playing!=null?"SPEAKING":busy||directing?"WORKING":pending!=""?"CONFIRM":"LISTENING";
         if(paused){lastCaption="";caption.Text="Say “resume listening”";caption.ToolTip=null;}
     }
     void ChooseDesktop(bool active){
@@ -116,39 +116,55 @@ partial class Freefall {
         Find<Border>("ModelRow").Visibility=service=="Offline commands"||service==Codex?Visibility.Collapsed:Visibility.Visible;
         Btn("First").Content="Open YouTube in Brave";Btn("Second").Content="Open Brave";Btn("Third").Content="Show commands";
         Label("PadTitle").Text="Desktop activity";
-        Label("Hint").Text="Try “Open YouTube in Brave”.";
+        Label("Hint").Text="Try “Jarvis, open a new tab in Brave.”";
         Label("Footer").Text="No wake word needed. Say “pause listening” or “stop listening”.";
         Report("Start listening, then speak one command at a time. Choose Practice pad under Control for a dry run.");
         if(Adaptive){
-            Label("Hint").Text="Say “Freefall” followed by your goal.";
+            Label("Hint").Text="Say “Jarvis” followed by your goal.";
             Label("Footer").Text=service+" can see the active app and control its cursor. Say “cancel task” to interrupt.";
-            Report("Start listening, bring your app forward, then say “Freefall, make the photo warmer on a new layer.” To type a goal, select its app under Control first.");
+            Report("Try “Jarvis, open a new tab in Brave.” Then say “Open another one.” For a longer task, bring the app forward and say “Jarvis, make this photo warmer on a new layer.”");
         }else{
             Label("Footer").Text="For open-ended goals, choose Adaptive under Mode. Say “stop listening” to finish.";
         }
     }
-    const string HelpText="Start listening once, then speak naturally. “Freefall” and “Fallfree” are optional in My desktop.\n\n"+
+    const string HelpText="Say “Jarvis, open a new tab in Brave.” Wait for LISTENING, then try “Open another one.” Say “Jarvis, what time is it?” for a spoken reply.\n\n"+
         "Open YouTube tab in Brave  •  Search YouTube for jazz\nOpen Notepad  •  Switch to Brave  •  Switch window\nNew tab  •  Next tab  •  Go back  •  Refresh  •  Zoom in\nType hello  •  Press tab  •  Scroll down  •  Click Play\n\n"+
         "Say “show grid”, then “grid five” to zoom into the middle. Pick another number to narrow it down, then “click here” for the center. Say “hide grid” to dismiss.\n\n"+
         "Say “confirm action” within 12 seconds for a named click, Enter, paste or another sensitive shortcut. “Cancel action” dismisses it.\n\n"+
-        "Select Adaptive under Mode for multi-step tasks. Start listening, bring your app forward, then say “Freefall” or “Ask” followed by your goal. Say “cancel task” to interrupt.\n\n"+
+        "Choose Adaptive for multi-step tasks. Bring the app forward. Say “Jarvis”, “Freefall” or “Ask” followed by your goal. Say “cancel task” to interrupt. With Codex, try “Jarvis, explain how rainbows form.”\n\n"+
         "Pause listening  •  Resume listening  •  Stop listening\nCtrl + Alt + F8 is the global stop shortcut when available.\n\n"+
         "Use Test mic to see what Freefall hears without running actions. In a session, click a final caption to stop and edit. To type goals, select a running app and Adaptive mode.";
-    async void Direct(string task,bool spoken){
+    async void Direct(string task,bool spoken,bool jarvis){
         string key=Desktop.Normalize(task);
         if(key=="stop listening"){Stop();Cancel();return;}
         if(key=="cancel task"){Cancel();return;}
         if(key=="pause listening" || key=="resume listening"){
-            paused=key=="pause listening";pending="";if(paused)Cancel();
+            paused=key=="pause listening";pending="";if(paused){ResetConversation();Cancel();}
             else if(caption!=null)caption.Text="Speak a command…";
             Label("Status").Text=paused?"Paused":"Listening";
             Label("Headline").Text=paused?"Listening paused":"I’m listening!";
             Report(paused?"Say “resume listening” or “stop listening”.":"Ready for your next command.");return;
         }
         if(paused||directing||busy)return;
+        if(spoken && Voice.Question(key)){
+            if(pending!=""){Report("Confirm or cancel the pending action first.");return;}
+            string answer=null;
+            if(System.Text.RegularExpressions.Regex.IsMatch(key,@"^(what is|what['’]s|what) (the )?time( is it)?( now)?$"))
+                answer="It's "+DateTime.Now.ToString("h:mm tt",System.Globalization.CultureInfo.InvariantCulture)+".";
+            if(key=="what day is it" || key=="what is the date" || key=="what day is it today")
+                answer=DateTime.Now.ToString("dddd, MMMM d, yyyy",System.Globalization.CultureInfo.InvariantCulture)+".";
+            if(answer!=null){Report(answer);if(jarvis)Reply(answer);return;}
+            if(Adaptive && service==Codex && ListeningNow){
+                Submit(task,true,"",null,jarvis,true);
+                return;
+            }
+            Report("For spoken questions, choose Adaptive and ChatGPT (Codex).");
+            if(jarvis)Reply("I need Adaptive mode with Codex for that.");
+            return;
+        }
         if(key=="show free fall"||key=="show commands"){
             CancelDirect();
-            w.WindowState=WindowState.Normal;w.Activate();Report("Open Notepad   •   Open YouTube in Brave   •   Next tab   •   Type hello   •   Scroll down   •   Click Play   •   Show grid   •   Grid five   •   Click here   •   Stop listening");return;
+            w.WindowState=WindowState.Normal;w.Activate();Report("Jarvis, open a new tab in Brave   •   Open another one   •   Open YouTube in Brave   •   Next tab   •   Type hello   •   Scroll down   •   Show grid   •   Stop listening");return;
         }
         var hwnd=Desktop.GetForegroundWindow();
         bool confirmed=key=="confirm action";
@@ -171,18 +187,36 @@ partial class Freefall {
                 if(service=="Offline commands" || String.IsNullOrWhiteSpace(model.Text)){Report("Choose an AI engine and vision model before starting an Ask session.");return;}
                 using(var p=Desktop.Target(hwnd)){
                     var id=p.Id+":"+p.StartTime.ToUniversalTime().ToFileTimeUtc();
-                    Submit(task.Substring(4),spoken,p.ProcessName+".exe",id);
+                    Submit(task.Substring(4),spoken,p.ProcessName+".exe",id,jarvis);
                 }
+                return;
+            }
+            var plan=Desktop.ParseBrowser(task,spoken?conversation.Browser(DateTime.UtcNow):"");
+            if(plan==null && (key=="open another one" || key=="another one")){
+                Report("Which browser? Try “Open a new tab in Brave”.");
+                if(jarvis)Reply("Which browser would you like?");
                 return;
             }
             directing=true;
             Report("Running desktop command…");
             directStop=new System.Threading.CancellationTokenSource();
             var token=directStop.Token;
-            string result=await Task.Run(()=>Desktop.Run(task,hwnd,confirmed,token));
+            string result=await Task.Run(()=>Desktop.Run(task,hwnd,confirmed,token,plan));
             directing=false;
-            if(!closing&&!token.IsCancellationRequested)Report(result??"Command not recognized. Try “show commands” or use “Ask” with a vision model.");
-        }catch(Exception ex){directing=false;if(!closing&&(directStop==null||!directStop.IsCancellationRequested))Report(ex.GetBaseException().Message);}
+            if(!closing&&!token.IsCancellationRequested){
+                if(spoken && result!=null){
+                    conversation.RememberBrowser(plan==null?"":plan.Name,DateTime.UtcNow);
+                }
+                Report(result??(Adaptive?"Try “Jarvis” followed by your goal.":"Choose Adaptive for tasks beyond local commands."));
+                if(jarvis)Reply(result==null?"I couldn't handle that request.":plan!=null&&plan.Url=="about:blank"?"I've asked the browser.":"Request sent.");
+            }
+        }catch(Exception ex){
+            directing=false;
+            if(!closing&&(directStop==null||!directStop.IsCancellationRequested)){
+                Report(ex.GetBaseException().Message);
+                if(jarvis)Reply("I couldn't do that. Check the message on screen.");
+            }
+        }
         finally{
             if(directStop!=null){directStop.Dispose();directStop=null;}
             directing=false;

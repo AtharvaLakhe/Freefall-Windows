@@ -39,6 +39,13 @@ internal static class Desktop {
     internal static IEnumerable<string> Phrases(){
         foreach(string s in new[]{"show grid","hide grid","click here","grid one","grid two","grid three","grid four","grid five","grid six","grid seven","grid eight","grid nine"})yield return s;
         foreach(string key in Keys.Keys)yield return key;
+        yield return "open a new tab";
+        yield return "open another one";
+        foreach(string b in Browsers.Keys){
+            yield return "open a new tab in "+b;
+            yield return "open new tab in "+b;
+            yield return "new tab in "+b;
+        }
         foreach(string key in Apps.Keys){yield return "open "+key; yield return "switch to "+key;}
         foreach(string name in new[]{"you tube","google","git hub","gmail","reddit","wikipedia","maps","netflix","spotify","google drive","google docs"}){
             yield return "open "+name;
@@ -73,13 +80,50 @@ internal static class Desktop {
         }
         throw new InvalidOperationException("Could not find "+exe+" on this PC.");
     }
-    internal static ProcessStartInfo Browser(string text){
+    internal sealed class BrowserPlan {
+        internal string Name {get;private set;}
+        internal readonly string Url;
+        internal BrowserPlan(string name,string url){Name=name;Url=url;}
+        internal ProcessStartInfo StartInfo(){
+            if(Name=="")Name=Browsers.Keys.FirstOrDefault(BrowserAvailable);
+            if(Name==null)throw new InvalidOperationException("Install Brave, Chrome, Edge or Firefox first.");
+            return new ProcessStartInfo(BrowserPath(Name),Url){UseShellExecute=false};
+        }
+    }
+    // Parse without touching the desktop. Only known browser names and fixed URLs
+    // (or escaped search terms) ever reach the process launcher.
+    internal static BrowserPlan ParseBrowser(string text,string recent=""){
         string key=Normalize(text);
-        var suffix=Regex.Match(key,@" (?:in|using|on|with) (brave|chrome|edge|firefox)(?: browser)?$");
+        if(key=="new tab")return null; // Preserve Ctrl+T for the foreground browser.
+        const string names=@"(brave|chrome|edge|firefox)(?: browser)?";
+        var suffix=Regex.Match(key,@" (?:in|using|on|with) (?:the )?"+names+"$");
         string browser=suffix.Success?suffix.Groups[1].Value:"";
         if(suffix.Success)key=key.Substring(0,suffix.Index);
-        string url=null;
-        var search=Regex.Match(key,@"^(?:search (youtube|google)(?: for)?|search for|google) (.+)$");
+        // Resolve an explicit browser plus destination in a single launch.
+        var prefix=Regex.Match(key,@"^(?:(?:open|start|launch)(?: up)? )?"+names+@",? (?:and then |and |then )?(.+)$");
+        const string tab=@"(?:(?:open(?: up)?|create|make|launch|start|give me) )?(?:(?:a|one|another|the) )?(?:(?:new|blank|fresh) )?tab";
+        var compound=Regex.Match(key,"^"+tab+@" (?:in|on|using|with) "+names+@",? (?:and then |and |then )(.+)$");
+        var lead=compound.Success?compound:prefix;
+        if(lead.Success){
+            if(browser!="")return null;
+            browser=lead.Groups[1].Value;
+            key=lead.Groups[2].Value;
+            if(key=="in a new tab" || key=="in new tab")key="open a new tab";
+        }
+        var destination=Regex.Match(key,"^"+tab+@"(?:,? (?:and then|and|then) | (?:for|to) )(.+)$");
+        if(destination.Success){
+            key=destination.Groups[1].Value;
+            if(Sites.ContainsKey(key))key="open "+key;
+        }
+        if(browser=="" && Browsers.ContainsKey(recent))browser=recent;
+        if(key=="open another one" || key=="another one"){
+            if(browser=="")return null;
+            key="open another tab";
+        }
+        if(key!="tab" && Regex.IsMatch(key,"^"+tab+"$"))
+            return new BrowserPlan(browser,"about:blank");
+        string url;
+        var search=Regex.Match(key,@"^(?:search (youtube|google)(?: for)?|search for|look up|google) (.+)$");
         if(search.Success){
             url=(search.Groups[1].Value=="youtube"?"https://www.youtube.com/results?search_query=":"https://www.google.com/search?q=")+Uri.EscapeDataString(search.Groups[2].Value);
         }else{
@@ -87,13 +131,15 @@ internal static class Desktop {
             if(!open.Success)return null;
             string site=open.Groups[1].Value;
             if(!Sites.TryGetValue(site,out url)){
-                if(!Browsers.ContainsKey(site) || browser!="")return null;
+                if(!Browsers.ContainsKey(site) || suffix.Success || lead.Success || destination.Success)return null;
                 browser=site;url="";
             }
         }
-        if(browser=="")browser=Browsers.Keys.FirstOrDefault(b=>BrowserAvailable(b));
-        if(browser==null)throw new InvalidOperationException("Install Brave, Chrome, Edge or Firefox first.");
-        return new ProcessStartInfo(BrowserPath(browser),url){UseShellExecute=false};
+        return new BrowserPlan(browser,url);
+    }
+    internal static ProcessStartInfo Browser(string text){
+        var plan=ParseBrowser(text);
+        return plan==null?null:plan.StartInfo();
     }
     static bool BrowserAvailable(string key){try{BrowserPath(key);return true;}catch(InvalidOperationException){return false;}}
     [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
@@ -215,11 +261,13 @@ internal static class Desktop {
         CheckFocus(window,token);
         invoke.Invoke();
     }
-    internal static string Run(string text,IntPtr window,bool confirmed,CancellationToken token){
+    internal static string Run(string text,IntPtr window,bool confirmed,CancellationToken token,BrowserPlan plan=null){
         token.ThrowIfCancellationRequested();
         string key=Normalize(text);
-        var browser=Browser(text);
+        var browser=plan==null?Browser(text):plan.StartInfo();
 #if PREVIEW
+        if(browser!=null && browser.Arguments=="about:blank" && Path.GetFileName(browser.FileName)=="brave.exe")
+            return "Preview   •   New tab in Brave";
         if(browser!=null && browser.Arguments=="" && Path.GetFileName(browser.FileName)=="brave.exe")
             return "Preview   •   Open Brave";
         if(browser==null || browser.Arguments!="https://www.youtube.com/" || Path.GetFileName(browser.FileName)!="brave.exe")
@@ -243,6 +291,8 @@ internal static class Desktop {
             }
             token.ThrowIfCancellationRequested();
             using(var opened=Process.Start(browser)){}
+            if(browser.Arguments=="about:blank")
+                return "New tab requested in "+Path.GetFileNameWithoutExtension(browser.FileName).Replace("msedge","edge");
             return "Sent to "+Path.GetFileNameWithoutExtension(browser.FileName)+"  ·  "+(browser.Arguments.StartsWith("--")?"New window":new Uri(browser.Arguments).Host);
         }
         var launch=Regex.Match(key,@"^(open|launch|switch to|focus) (.+)$");

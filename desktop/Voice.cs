@@ -5,18 +5,38 @@ using System.Text.RegularExpressions;
 
 internal static class Voice {
     internal const float Minimum = .64f;
+    static readonly Regex Prefix=new Regex(@"^(?:hey[\s,]+)?(?:(?<jarvis>jarvis)|free\s*fall|fall\s*free)(?:[\s,.!?:]+|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool Addressed(string text){return Prefix.IsMatch(text.Trim());}
+    internal static bool Jarvis(string text){return Prefix.Match(text.Trim()).Groups["jarvis"].Success;}
+    internal static bool Question(string key){
+        return Regex.IsMatch(key,@"^(?:what|what['’]s|who|why|how|when|where|explain|tell me about|define|calculate)\b");
+    }
     internal static string Command(string text, float confidence, bool handsFree=false) {
-        var match = Regex.Match(text.Trim(), @"^(?:free\s*fall|fall\s*free)[\s,]+(.+)$",RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        text=text.Trim();
+        var match = Prefix.Match(text);
         if (!match.Success && !handsFree) return "";
-        string command = (match.Success ? match.Groups[1].Value : text).Trim().TrimEnd('.', '?', '!');
+        string command = text.Substring(match.Length).Trim().TrimEnd('.', '?', '!');
+        if(handsFree){
+            command=Regex.Replace(command,@"^(?:(?:please|can you|could you|would you)[,\s]+)+","",RegexOptions.IgnoreCase);
+            var next=Regex.Replace(command,@"^(?:now|then|and then)[,\s]+","",RegexOptions.IgnoreCase);
+            if(next!=command && (Local(next)||Desktop.Normalize(next)=="another one"))command=next;
+            if(!Regex.IsMatch(command,@"^(?:write|dictate|type|search|ask) ",RegexOptions.IgnoreCase))
+                command=Regex.Replace(command,@",?\s+please$","",RegexOptions.IgnoreCase);
+        }
         if (command.Equals("new-line",StringComparison.OrdinalIgnoreCase)) command = "new line";
         if (command.Equals("stop listening", StringComparison.OrdinalIgnoreCase)) return "stop listening";
         return confidence >= Minimum ? command : "";
     }
     internal static bool Local(string msg){
         string key=Desktop.Normalize(msg);
-        return Desktop.Phrases().Any(p=>Desktop.Normalize(p)==key)
-            || Regex.IsMatch(key,@"^(stop listening|cancel task|scroll down|scroll up|clear pad|(?:ask|type|dictate|write|click|search|switch to) .+)$");
+        return Desktop.ParseBrowser(key)!=null || Desktop.Phrases().Any(p=>Desktop.Normalize(p)==key)
+            || Regex.IsMatch(key,@"^(stop listening|cancel task|scroll down|scroll up|clear pad|(?:ask|type|dictate|write|click|switch to) .+)$");
+    }
+    internal static string Route(string raw,bool adaptive,bool addressed){
+        string key=Desktop.Normalize(raw);
+        if(key=="another one" || Local(raw) || (addressed && Question(key)))return raw;
+        if(adaptive && addressed)return "ask "+raw;
+        return Regex.IsMatch(key,@"^(open|launch|go to|visit|focus) .+$")?raw:"";
     }
     internal static SpeechRecognitionEngine Create(bool handsFree=false,bool adaptive=false) {
         var info = SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName=="en");
@@ -24,7 +44,7 @@ internal static class Voice {
         var engine = new SpeechRecognitionEngine(info);
         try {
             var fixedCommands = new GrammarBuilder { Culture=info.Culture };
-            var wake = new Choices("free fall","fall free");
+            var wake = new Choices("free fall","fall free","jarvis","hey jarvis");
             fixedCommands.Append(new GrammarBuilder(wake){Culture=info.Culture},handsFree?0:1,1);
             fixedCommands.Append(new Choices("stop listening","cancel task","type hello","type hello world","type good morning",
                 "new line","clear pad","undo","scroll up","scroll down","zoom in","zoom out","press enter","press tab",
@@ -47,7 +67,7 @@ internal static class Voice {
             }
             if(handsFree && adaptive){
                 var goal=new GrammarBuilder{Culture=info.Culture};
-                goal.Append(new Choices("free fall","fall free"));
+                goal.Append(wake);
                 goal.AppendDictation();
                 try{engine.LoadGrammar(new Grammar(goal){Name="goal",Priority=-1});}
                 catch(Exception ex){

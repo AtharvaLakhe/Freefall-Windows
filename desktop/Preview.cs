@@ -114,7 +114,7 @@ partial class Freefall {
         using(var data=new MemoryStream()){
             speaker.SetOutputToAudioStream(data,Microphone.Pcm());
             var request=new PromptBuilder();
-            foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Stop listening"}){
+            foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Open a new tab in Brave","Jarvis, open another one","Stop listening"}){
                 request.AppendBreak(TimeSpan.FromMilliseconds(500));
                 request.AppendText(text);
                 request.AppendBreak(TimeSpan.FromMilliseconds(1350));
@@ -125,6 +125,21 @@ partial class Freefall {
             Transcript("Open Brave",1,true);
             if(directing || !pad.Text.Contains("Matched Open Brave"))throw new Exception("Test mic triggered an action or missed the command.");
             testing=false;
+            // Query format support only. Feed the reply to memory, never to speakers.
+            using(replyAudio=new MemoryStream()){
+                live=worker;
+                input=new Microphone(microphone,true);
+                Transcript("Jarvis, what time is it?",.99f,true);
+                if(busy || directing || !pad.Text.StartsWith("It's ") || playing==null)throw new Exception("Local clock question failed.");
+                var wait=new DispatcherFrame();
+                var poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
+                int ticks=0;
+                poll.Tick+=(o,e)=>{if(playing==null || ++ticks>200)wait.Continue=false;};
+                poll.Start();Dispatcher.PushFrame(wait);poll.Stop();
+                ResetConversation();CloseMic();live=null;
+                if(replyAudio.Length<1000 || state.Text!="LISTENING")throw new Exception("Voice reply or listening recovery failed.");
+                Console.WriteLine("Spoken clock answer and return to listening passed.");
+            }
             Transcript("It's a sunny afternoon.",.98f,true);
             if(directing || busy)throw new Exception("Unrelated speech launched a task");
             ShowCaption(new string('w',250),true);
@@ -138,6 +153,8 @@ partial class Freefall {
                     worker.Run(data,()=>{},(words,score,final)=>w.Dispatcher.Invoke(new Action(()=>{
                         Console.WriteLine((final?"Final ":"Partial ")+score+" "+words);
                         if(!final){
+                            if(finals==3 && caption.Text=="Open a new tab in Brave." && pad.Text.Contains("New tab in Brave"))
+                                render("new-tab");
                             partials++;
                             Transcript(words,score,false);
                             if(directing)throw new Exception("Partial words started a command");
@@ -146,6 +163,9 @@ partial class Freefall {
                         }
                         if(finals==1 && pad.Text!="Preview   •   Open Brave")throw new Exception("Open Brave failed: "+pad.Text);
                         if(finals==2 && !pad.Text.Contains("youtube.com"))throw new Exception("Follow-up failed: "+pad.Text);
+                        if(finals==3 || finals==4){
+                            if(pad.Text!="Preview   •   New tab in Brave")throw new Exception("New tab failed: "+pad.Text);
+                        }
                         Transcript(words,score,true);
                         if(finals==0){Pulse(26);render("brave-caption");}
                         if(finals==1){Pulse(26);render("caption");}
@@ -157,7 +177,7 @@ partial class Freefall {
             Dispatcher.PushFrame(frame);
             task.Wait();
             if(failure!=null)throw failure;
-            if(finals!=3||partials==0||bar!=null)throw new Exception("Live session did not complete.");
+            if(finals!=5||partials==0||bar!=null)throw new Exception("Live session did not complete.");
             Console.WriteLine("Continuous local speech, captions, browser requests and stop passed.");
         }
     }

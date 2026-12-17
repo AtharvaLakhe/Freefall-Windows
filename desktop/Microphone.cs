@@ -82,6 +82,10 @@ sealed class Microphone : LivePcm {
     bool done{get{return Volatile.Read(ref disposed)!=0;}}
     int slot,offset,peak;
     long position;
+    long silentUntil;
+    internal void SuppressPlayback(bool active){
+        Interlocked.Exchange(ref silentUntil,active?Int64.MaxValue:DateTime.UtcNow.AddMilliseconds(450).Ticks);
+    }
     internal volatile string Error;
     internal int TakePeak(){return Interlocked.Exchange(ref peak,0);}
     static void Check(uint code){
@@ -123,7 +127,8 @@ sealed class Microphone : LivePcm {
                 }
                 if(h.recorded==0 || h.recorded>Chunk){Error="Microphone disconnected. Select a working input.";break;}
                 int n=Math.Min(count-total,(int)h.recorded-offset);
-                Marshal.Copy(IntPtr.Add(h.data,offset),data,start+total,n);
+                if(DateTime.UtcNow.Ticks<Interlocked.Read(ref silentUntil))Array.Clear(data,start+total,n);
+                else Marshal.Copy(IntPtr.Add(h.data,offset),data,start+total,n);
                 int level=0;
                 for(int i=start+total;i<start+total+n-1;i+=2)
                     level=Math.Max(level,Math.Abs((int)BitConverter.ToInt16(data,i)));

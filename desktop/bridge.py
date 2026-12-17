@@ -154,10 +154,46 @@ async def _session(spec, app, mode, task, stop, *, client=CLIENT):
             return "\n".join(result) or "Task finished."
 
 
+async def read_answer(provider, question):
+    from freefall.types import Message
+    messages=[
+        Message("system", 'Answer a general knowledge question for a voice assistant. Your only allowed '
+                'output is one line of the form say "answer" with one plain spoken sentence of at most '
+                '30 words. You have no screen, live data or desktop controls. Never claim to perform an action.'),
+        Message("user",question),
+    ]
+    # This endpoint has no Hub, planner, native client, images, or action dispatch.
+    result="".join([part async for part in provider.stream(messages,images=())]).strip()
+    match=re.fullmatch(r'say "([^"\r\n]{1,280})"',result)
+    if not match:
+        raise ValueError("I couldn't get a short spoken answer. Try rephrasing the question.")
+    return match.group(1)
+
+async def question_only(question,stop):
+    from freefall.config import Config
+    from freefall.providers import chatgpt
+    if not question.strip() or len(question)>2000:
+        raise ValueError("Please ask a shorter question.")
+    with tempfile.TemporaryDirectory(prefix="Freefall-answer-",ignore_cleanup_errors=True) as folder:
+        provider=chatgpt.create("default",Config(data_dir=folder,log_sessions=False))
+        answer=asyncio.create_task(read_answer(provider,question))
+        try:
+            async with asyncio.timeout(75):
+                while not answer.done():
+                    if stop.is_set():
+                        return "Stopped."
+                    await asyncio.wait([answer],timeout=.15)
+                return answer.result()
+        finally:
+            answer.cancel()
+            await asyncio.gather(answer,return_exceptions=True)
+            await chatgpt.close_all()
+
 def main():
     # A closed command pipe means the desktop closed unexpectedly.
     request = json.loads(sys.stdin.buffer.readline().decode("utf-8-sig"))
-    if not re.fullmatch(r"[0-9]+:[0-9]+", os.environ.get("FREEFALL_VOICE_TARGET","")):
+    question=request[:4]==["ChatGPT (Codex)","default","","Question"] and len(request)==5
+    if not question and not re.fullmatch(r"[0-9]+:[0-9]+", os.environ.get("FREEFALL_VOICE_TARGET","")):
         raise ValueError("Select a running window first.")
     stop = threading.Event()
     def watch():
@@ -166,6 +202,11 @@ def main():
         finally:
             stop.set()
     threading.Thread(target=watch, daemon=True).start()
+    if question:
+        if os.getenv("FREEFALL_DRIVE_TARGET") or os.getenv("FREEFALL_VOICE_TARGET"):
+            raise ValueError("Questions must have no desktop target.")
+        print(asyncio.run(question_only(request[4],stop)))
+        return
     args = options(*request)
     print(asyncio.run(run_task(*args, stop)))
 

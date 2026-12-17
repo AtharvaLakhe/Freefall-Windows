@@ -1,4 +1,4 @@
-Freefall Voice 0.5.1 • Windows x64 preview
+Freefall Voice 0.6.0 • Windows x64 preview
 https://github.com/AtharvaLakhe/freefall-voice
 
 Extract the whole folder and open Freefall Voice.exe. Keep runtime beside it.
@@ -10,6 +10,14 @@ If the words are wrong, end the test and try another microphone. No commands run
 Click End test, then Start Listening to run real commands. The curved bar shows your words as
 you speak. Click a final caption to stop listening and edit it. Already completed actions remain.
 Desktop speech runs locally. No microphone recordings are saved.
+
+Try "Jarvis, open a new tab in Brave." Wait for LISTENING, then say "Open another one."
+Try "Jarvis, what time is it?" for a spoken reply. Use STOP during speech playback.
+With Adaptive and ChatGPT (Codex), try "Jarvis, explain how rainbows form."
+Questions like this use the question text alone. AI tasks can share the active app.
+After a verified task, try "Jarvis, now make it warmer" in the same window within two minutes.
+Pause or stop to clear the previous request and recent browser from memory.
+
 For offline commands
 
 1. Choose My desktop and Hands-free. Click START LISTENING and choose OK.

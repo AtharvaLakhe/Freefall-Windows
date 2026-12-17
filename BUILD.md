@@ -34,6 +34,8 @@ These tests do not exercise a physical microphone, real browser navigation, desk
 
 ## Optional model integration check
 
+To test spoken question routing with a signed-in Codex account, run `python desktop/check_question.py .\dist` after staging. It checks rejection of a desktop target, then sends a sample arithmetic question. This uses account quota.
+
 The following test uses the signed-in Codex account and sends only generated test screens and a sample goal to the model. It may consume account usage. The fixture uses the fake input backend. A blue tile moves after one correct click and turns green after a second correct click. The check exercises replanning, the visual verdict and the session consent gate.
 
 ~~~powershell

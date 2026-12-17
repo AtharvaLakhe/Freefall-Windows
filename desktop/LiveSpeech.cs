@@ -160,6 +160,7 @@ partial class Freefall {
             return;
         }
         if(key=="stop listening" || key=="cancel task" || key=="pause listening"){Heard(key);return;}
+        if(playing!=null)return;
         if(paused && key!="resume listening")return;
         if(busy || directing)return;
         bool launch=Regex.IsMatch(key,@"^open (brave|chrome|edge|firefox|notepad|calculator)( browser)?$");
@@ -167,13 +168,17 @@ partial class Freefall {
             if(pending=="")Report("Unsure. Please repeat your command.");
             return;
         }
-        bool addressed=Regex.IsMatch(words,@"^(?:free\s*fall|fall\s*free)[\s,]+",RegexOptions.IgnoreCase);
-        bool recognized=Voice.Local(raw)||Regex.IsMatch(key,@"^(open|launch|go to|visit|focus) .+$");
-        if(Adaptive && addressed && !recognized)raw="ask "+raw;
-        else if(!recognized){
-            if(pending=="")Report(Adaptive?"Say “Freefall” before a goal.":"Try “Open Brave” or “Show commands”.");
+        bool jarvis=Voice.Jarvis(words);
+        if(raw.Length==0){
+            if(jarvis && pending==""){Report("I’m listening. Say “Jarvis” with your request.");Reply("I'm listening.");}
             return;
         }
-        Heard(raw);
+        string route=Voice.Route(raw,Adaptive,Voice.Addressed(words));
+        if(route==""){
+            if(pending=="")Report(Adaptive?"Say “Jarvis” before a goal.":"Try “Open Brave” or choose Adaptive for a goal.");
+            if(jarvis)Reply("This request needs Adaptive mode.");
+            return;
+        }
+        Heard(route,jarvis);
     }
 }
