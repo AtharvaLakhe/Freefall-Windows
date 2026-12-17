@@ -138,10 +138,10 @@ partial class Freefall {
             pad.Text="Choose ChatGPT (Codex) or enter a vision model ID first.";return false;
         }
         if(action=="Adaptive"){
-            string scope=handsFree?"the app in front when you say “Jarvis”, “Freefall” or “Ask”":app;
+            string scope=handsFree?"the app in front when you say “Freefall”, “Fallfree” or “Ask”":app;
             string note="Allow Freefall to use the mouse and keyboard in "+scope+" "+(continuous?"until you stop listening?":"for this task?")+
                 "\n\n"+service+" may receive your request, that app’s visible windows, text and controls. Account usage limits or costs may apply. Ordinary steps run automatically and can change your work."+
-                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes. Jarvis replies aloud. Wait for LISTENING before speaking again or use STOP while it speaks.":"")+
+                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes. Freefall replies aloud. Wait for LISTENING before speaking again or use STOP while it speaks.":"")+
                 "\n\nStay with your PC. Press Esc twice during a task to interrupt. Keep a backup of important work.";
             return MessageBox.Show(w,note,"Allow Adaptive control",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK;
         }
@@ -186,7 +186,7 @@ partial class Freefall {
                     if(current!=speech || closing)return;
                     ShowCaption(words,false);
                     if(msg==""){RepeatPrompt();return;}
-                    Heard(msg,Voice.Jarvis(words));
+                    Heard(msg,handsFree && Voice.Addressed(words));
                 }));
             };
             current.SpeechRecognitionRejected+=(s,e)=>w.Dispatcher.BeginInvoke(new Action(()=>{
@@ -237,18 +237,18 @@ partial class Freefall {
         Label("MicText").Text=on?"STOP LISTENING":"START LISTENING";
         Label("Hint").Text=on?"Say “Freefall” before each command.":"Try “Freefall, type hello” after starting.";
         if(handsFree)Label("Hint").Text=on?"No wake word needed. Say “stop listening” to finish.":"Try “Open YouTube in Brave”.";
-        if(Adaptive)Label("Hint").Text="Say “Jarvis” followed by your goal.";
+        if(Adaptive)Label("Hint").Text="Say “Freefall” followed by your goal.";
         Label("Status").Text=on?"Listening":"Mic off";
         listen.Background=new SolidColorBrush(on?Color.FromRgb(255,177,151):Color.FromRgb(118,223,18));
         listen.BorderBrush=new SolidColorBrush(on?Color.FromRgb(238,113,89):Color.FromRgb(77,178,9));
     }
-    void Heard(string text,bool jarvis=false){
+    void Heard(string text,bool replyAloud=false){
         if(text.Equals("stop listening",StringComparison.OrdinalIgnoreCase)){Stop();Cancel();return;}
         if(text.Equals("cancel task",StringComparison.OrdinalIgnoreCase)){Cancel();return;}
         if(handsFree && (paused || busy) && Desktop.Normalize(text)!="resume listening" && Desktop.Normalize(text)!="pause listening")return;
         if(busy && !handsFree)return;
         if(!handsFree)Label("Hint").Text="Heard “"+(text.Length>38?text.Substring(0,36)+"…":text)+"”";
-        Submit(text,true,null,null,jarvis);
+        Submit(text,true,null,null,replyAloud);
     }
     void Stop(){
         ResetConversation();
@@ -284,13 +284,13 @@ partial class Freefall {
         if(draft.Length>16000)draft=draft.Substring(draft.Length-16000);
         pad.Text=draft;pad.ScrollToEnd();
     }
-    async void Submit(string task,bool spoken,string activeApp=null,string activeBinding=null,bool jarvis=false,bool question=false){
+    async void Submit(string task,bool spoken,string activeApp=null,string activeBinding=null,bool replyAloud=false,bool question=false){
         task=task.Trim();
         if(testing || busy || closing || task=="")return;
         if(question && (!Adaptive || service!=Codex || !ListeningNow || !spoken))return;
         if(handsFree && activeApp==null){
             if(!spoken){command.Clear();task=Voice.Command(task,1,true);}
-            Direct(task,spoken,jarvis);return;
+            Direct(task,spoken,replyAloud);return;
         }
         if(!handsFree && app==""){Practice(task);if(!spoken)command.Clear();return;}
         if(!ListeningNow && !Confirm(false))return;
@@ -299,7 +299,7 @@ partial class Freefall {
         string request=remember?conversation.Goal(task,activeBinding,goalWindow,DateTime.UtcNow):task;
         if(remember)conversation.Clear();
         busy=true;stopping=false;run.Content="STOP";
-        if(jarvis && !question)Reply("I'm working on it.");
+        if(replyAloud && !question)Reply("I'm working on it.");
         string spokenAnswer=null;
         bool passed=false;
         Btn("TestMic").IsEnabled=false;
@@ -363,7 +363,7 @@ partial class Freefall {
             }
         }catch(Exception ex){pad.Text=ex.GetBaseException().Message;}
         finally{
-            if(jarvis && !stopping)Reply(spokenAnswer??(passed?"I've checked the result.":"Please check the result on screen."));
+            if(replyAloud && !stopping)Reply(spokenAnswer??(passed?"I've checked the result.":"Please check the result on screen."));
             child=null;busy=false;stopping=false;
             Btn("TestMic").IsEnabled=!ListeningNow;
             run.Content="RUN";

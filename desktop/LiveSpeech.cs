@@ -168,17 +168,17 @@ partial class Freefall {
             if(pending=="")Report("Unsure. Please repeat your command.");
             return;
         }
-        bool jarvis=Voice.Jarvis(words);
+        bool replyAloud=Voice.Addressed(words);
         if(raw.Length==0){
-            if(jarvis && pending==""){Report("I’m listening. Say “Jarvis” with your request.");Reply("I'm listening.");}
+            if(replyAloud && pending==""){Report("I’m listening. Say “Freefall” with your request.");Reply("I'm listening.");}
             return;
         }
-        string route=Voice.Route(raw,Adaptive,Voice.Addressed(words));
+        string route=Voice.Route(raw,Adaptive,replyAloud);
         if(route==""){
-            if(pending=="")Report(Adaptive?"Say “Jarvis” before a goal.":"Try “Open Brave” or choose Adaptive for a goal.");
-            if(jarvis)Reply("This request needs Adaptive mode.");
+            if(pending=="")Report(Adaptive?"Say “Freefall” before a goal.":"Try “Open Brave” or choose Adaptive for a goal.");
+            if(replyAloud)Reply("This request needs Adaptive mode.");
             return;
         }
-        Heard(route,jarvis);
+        Heard(route,replyAloud);
     }
 }

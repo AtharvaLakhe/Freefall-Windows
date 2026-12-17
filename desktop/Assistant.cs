@@ -47,6 +47,13 @@ partial class Freefall {
         try{
             if(speaker==null){
                 speaker=new SpeechSynthesizer();
+                // Prefer an installed British English voice. Keep the default if unavailable.
+                foreach(var voice in speaker.GetInstalledVoices()){
+                    if(voice.Enabled && voice.VoiceInfo.Culture.Name=="en-GB"){
+                        speaker.SelectVoice(voice.VoiceInfo.Name);
+                        break;
+                    }
+                }
 #if PREVIEW
                 speaker.SetOutputToWaveStream(replyAudio);
 #else

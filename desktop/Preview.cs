@@ -114,7 +114,7 @@ partial class Freefall {
         using(var data=new MemoryStream()){
             speaker.SetOutputToAudioStream(data,Microphone.Pcm());
             var request=new PromptBuilder();
-            foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Open a new tab in Brave","Jarvis, open another one","Stop listening"}){
+            foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Open a new tab in Brave","Freefall, open another one","Stop listening"}){
                 request.AppendBreak(TimeSpan.FromMilliseconds(500));
                 request.AppendText(text);
                 request.AppendBreak(TimeSpan.FromMilliseconds(1350));
@@ -129,7 +129,7 @@ partial class Freefall {
             using(replyAudio=new MemoryStream()){
                 live=worker;
                 input=new Microphone(microphone,true);
-                Transcript("Jarvis, what time is it?",.99f,true);
+                Transcript("Freefall, what time is it?",.99f,true);
                 if(busy || directing || !pad.Text.StartsWith("It's ") || playing==null)throw new Exception("Local clock question failed.");
                 var wait=new DispatcherFrame();
                 var poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};

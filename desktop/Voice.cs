@@ -5,9 +5,8 @@ using System.Text.RegularExpressions;
 
 internal static class Voice {
     internal const float Minimum = .64f;
-    static readonly Regex Prefix=new Regex(@"^(?:hey[\s,]+)?(?:(?<jarvis>jarvis)|free\s*fall|fall\s*free)(?:[\s,.!?:]+|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex Prefix=new Regex(@"^(?:hey[\s,]+)?(?:free\s*fall|fall\s*free)(?:[\s,.!?:]+|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Addressed(string text){return Prefix.IsMatch(text.Trim());}
-    internal static bool Jarvis(string text){return Prefix.Match(text.Trim()).Groups["jarvis"].Success;}
     internal static bool Question(string key){
         return Regex.IsMatch(key,@"^(?:what|what['’]s|who|why|how|when|where|explain|tell me about|define|calculate)\b");
     }
@@ -44,7 +43,7 @@ internal static class Voice {
         var engine = new SpeechRecognitionEngine(info);
         try {
             var fixedCommands = new GrammarBuilder { Culture=info.Culture };
-            var wake = new Choices("free fall","fall free","jarvis","hey jarvis");
+            var wake = new Choices("free fall","fall free","hey free fall","hey fall free");
             fixedCommands.Append(new GrammarBuilder(wake){Culture=info.Culture},handsFree?0:1,1);
             fixedCommands.Append(new Choices("stop listening","cancel task","type hello","type hello world","type good morning",
                 "new line","clear pad","undo","scroll up","scroll down","zoom in","zoom out","press enter","press tab",

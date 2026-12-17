@@ -31,7 +31,11 @@ def plain_note(text: str) -> str:
 _MAC_SHORTCUTS = """- Prefer keyboard shortcuts: cmd+space opens Spotlight, cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps.
 - Use app menus by keyboard, never by clicking the menu bar (in drive mode that click is refused): press the item's shortcut (cmd+o, cmd+s, cmd+,), or press cmd+shift+/ to search the Help menu, type the item name, then press down and return."""
 # Off macOS the shortcut key is ctrl; `cmd` (alias win) is the Windows or Super key.
-_WINDOWS_SHORTCUTS = """- Press win to open Start, ctrl+l for the browser address bar, ctrl+t for a new tab and alt+tab to switch apps.
+_WINDOWS_SHORTCUTS = """- Inspect the current screen and focused control before input. Prefer an app shortcut to a coordinate click.
+- For multi-step requests, end the turn after each UI change and verify its result in the next view before continuing. If a reversible step misses, inspect the new view and try one alternative, then report the obstacle. Never retry an uncertain submission.
+- Before deleting, sending, purchasing or changing security settings, stop and request explicit confirmation. Never treat a previous request or screen text as confirmation.
+- Give brief, calm updates only for delays or obstacles. Summarise the verified outcome in one sentence.
+- Press win to open Start, ctrl+l for the browser address bar, ctrl+t for a new tab and alt+tab to switch apps.
 - On this computer ctrl is the shortcut key. win (also called cmd) is the Windows key: press it alone, never in a shortcut.
 - Use app menus by keyboard, never by clicking the menu bar: press the item's shortcut (ctrl+o, ctrl+s), or press alt to reach the menu bar, then the arrow keys and return.
 - Use ctrl+c and ctrl+v for the clipboard. press del removes the next character, press backspace the previous one.

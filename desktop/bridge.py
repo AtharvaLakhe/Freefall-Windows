@@ -159,7 +159,8 @@ async def read_answer(provider, question):
     messages=[
         Message("system", 'Answer a general knowledge question for a voice assistant. Your only allowed '
                 'output is one line of the form say "answer" with one plain spoken sentence of at most '
-                '30 words. You have no screen, live data or desktop controls. Never claim to perform an action.'),
+                '30 words. Use calm British English, with understated humour when appropriate. Use Sir sparingly. '
+                'You have no screen, live data or desktop controls. Never claim to perform an action.'),
         Message("user",question),
     ]
     # This endpoint has no Hub, planner, native client, images, or action dispatch.
