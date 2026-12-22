@@ -46,7 +46,10 @@ def guards(runtime):
     d.elements={1:{"kind":"Button","name":"Pay now","x":100,"y":100,"w":80,"h":30},2:{"kind":"Link","name":"Whole card","x":100,"y":100,"w":400,"h":300}}
     assert d.place({"x":110,"y":105})[2:]==("Pay now","Button"),"A position click must see the button under it"
     assert agent.simple_step("click",{"element":3,"double":True},type("D",(),{"elements":{3:{"kind":"CheckBox","name":"Window seat"}}}))[1]["actions"][0]["do"]=="click","A double click would untick a box"
-    assert agent.results_page("amazon","mouse",700).endswith("p_36%3A-70000") and "2027-01-08" in agent.results_page("flights","from Pune to Delhi on 2027-01-08")
+    assert agent.results_page("amazon","mouse",700).endswith("p_36%3A-70000") and "nonstop" in agent.results_page("flights","from Pune to Delhi on 2027-01-08",task="cheapest direct flight")
+    fares=agent.Desktop.fares("10:50 PM – 1:05 AM+1 IndiGo 2 hr 15 min PNQ–DEL Nonstop 95 kg CO2e ₹7,469 12:35 AM – 2:50 AM Air India 2 hr 15 min PNQ–DEL Nonstop 111 kg CO2e ₹7,362 9:00 PM – 1:25 AM Akasa Air 4 hr 25 min PNQ–DEL 1 stop ₹10,896")
+    assert "first: ₹7,362 Air India 12:35 AM to 2:50 AM, 2 hr 15 min, Nonstop; ₹7,469 IndiGo" in fares,"The cheapest flight must come first"
+    assert "advertises" not in fares and "from ₹7,100" in agent.Desktop.fares("Best Cheapest from ₹7,100 "+" ".join(f"{h}:50 PM – 1:05 AM IndiGo 2 hr PNQ–DEL Nonstop ₹{h},469" for h in (7,8,9))),"A lower advertised fare must be mentioned"
     model=agent.Local("");model.seen="Display is 4,35,665"
     assert model.unseen("48 times 365 is 17,520.","work out 48 times 365")==["17,520."] and not model.unseen("The display shows 435665 for 48 x 365","work out 48 times 365"),"An answer the screen never showed must be caught"
     print("Agent guards passed.")

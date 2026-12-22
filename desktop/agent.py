@@ -435,9 +435,28 @@ class Desktop:
                     continue
         return words.strip()[:2400]
 
-    @staticmethod
-    def with_rest(shown,full):
+    FARE=re.compile(r"(\d{1,2}:\d\d(?: ?[AP]M)?) ?[–-] ?(\d{1,2}:\d\d(?: ?[AP]M)?(?:\+\d)?) (.{2,60}?) (\d+ hr(?: \d+ min)?) \w{3}[–-]\w{3} (Nonstop|\d+ stops?)\b.{0,160}?([₹$€£] ?([\d,]*\d))")
+
+    @classmethod
+    def fares(cls,full):
+        """Flights listed on the page, cheapest first. Code sorts them, so the model never has to compare 25 rows."""
+        full=" ".join(full.split())
+        rows=list({m[0]:m for m in cls.FARE.finditer(full)}.values())
+        rows.sort(key=lambda m:int(m[7].replace(",","")))
+        if len(rows)<3:
+            return ""
+        best="; ".join(f"{m[6]} {m[3]} {m[1]} to {m[2]}, {m[4]}, {m[5]}" for m in rows[:6])
+        lower=re.search(r"Cheapest ?from\D{0,40}?([₹$€£] ?([\d,]*\d))",full)
+        lower=lower and int(lower[2].replace(",",""))<int(rows[0][7].replace(",","")) and f" Google also advertises a fare from {lower[1]} that is not in this list. Say so in your answer."
+        return f"All {len(rows)} flights on this page are already sorted here, cheapest first: {best}.{lower or ''}\n"
+
+    @classmethod
+    def with_rest(cls,shown,full):
         """The visible text, then the part of the page just below it."""
+        return cls.fares(full)+cls.below(shown,full)
+
+    @staticmethod
+    def below(shown,full):
         if len(shown)<80:
             return full[:3800]
         last=next((l for l in reversed(shown.split("\n")) if len(l)>14 and l in full),None)
@@ -975,8 +994,9 @@ def step_name(tool,a):
     shown=", ".join(f"{k} {str(v)[:60]}" for k,v in a.items())
     return f"You used {tool}"+(f" ({shown})" if shown else "")
 
-def results_page(site,query,limit=None):
-    """Address of a results page, with the price limit applied where the site has one."""
+def results_page(site,query,limit=None,task=""):
+    """Address of a results page, with the price limit applied where the site has one.
+    The task is checked too, because the model sometimes leaves "direct" out of its query."""
     q=" ".join(str(query).split())
     try:
         limit=int(limit or 0)
@@ -984,7 +1004,7 @@ def results_page(site,query,limit=None):
         limit=0
     if site=="flights":
         q=re.sub(r"^(cheapest|cheap|direct|nonstop|flights?|\s)+","",q,flags=re.I)
-        q=("" if re.search(r"return|round",q,re.I) else "one way ")+("nonstop " if re.search(r"direct|nonstop",str(query),re.I) else "")+"flights "+q
+        q=("" if re.search(r"return|round",q,re.I) else "one way ")+("nonstop " if re.search(r"\b(direct|non-?stop)\b",f"{query} {task}",re.I) else "")+"flights "+q
         return "https://www.google.com/travel/flights?hl=en&q="+urllib.parse.quote_plus(q)
     if site=="hotels":
         q=re.sub(r"^(hotels?\s*(in|near)?\s*)","",q,flags=re.I)
@@ -996,10 +1016,10 @@ def results_page(site,query,limit=None):
         return SEARCH[site]+urllib.parse.quote_plus(q)+(f"&rh=p_36%3A-{limit}00" if limit else "")
     return SEARCH.get(site,SEARCH["google"])+urllib.parse.quote_plus(q+(f" under {limit}" if limit else ""))
 
-def simple_step(tool,a,desktop):
+def simple_step(tool,a,desktop,task=""):
     """Turn a one-step tool into the shared act tool, with a note written from the real control name."""
     if tool=="search":
-        return "open",{"note":f"Searching {a.get('site') or 'the web'} for {str(a.get('query') or '')[:50]}","target":results_page(a.get("site"),a.get("query") or "",a.get("max_price"))}
+        return "open",{"note":f"Searching {a.get('site') or 'the web'} for {str(a.get('query') or '')[:50]}","target":results_page(a.get("site"),a.get("query") or "",a.get("max_price"),task)}
     if tool not in ("click","type","key","scroll","switch_window"):
         return tool,a
     n=a.get("element")
@@ -1334,6 +1354,7 @@ class Agent:
         self.waiting=None        # ("approve"|"ask", future)
         self.steer=[]
         self.job=None
+        self.goal=""
         self.acts=0
 
     def on_hands(self,fn,*args):
@@ -1362,7 +1383,7 @@ class Agent:
             steps=[simple_step(n,x,d)[1] for n,x in a["steps"]]
             tool,a="act",{"note":f"Filling in {len(steps)} fields","actions":[x for step in steps for x in step["actions"]]}
         else:
-            tool,a=simple_step(tool,a,d)
+            tool,a=simple_step(tool,a,d,self.goal)
         if tool=="run_command" and (m:=re.match(r"""^\s*(?:start(?:-process)?\s+)?["']?([\w .-]+?)(?:\.exe)?["']?\s*$""",str(a.get("command") or ""),re.I)):
             name=await self.on_hands(self.installed,m[1])
             if name:
@@ -1449,7 +1470,7 @@ class Agent:
 
     async def work(self,task):
         d=self.desktop
-        d.stop.clear();d.denied.clear();d.carted=0;d.shown_text="";self.acts=0;self.steer.clear();d.at=cursor()
+        d.stop.clear();d.denied.clear();d.carted=0;d.shown_text="";self.acts=0;self.steer.clear();self.goal=task;d.at=cursor()
         try:
             d.hwnd=0
             quick=await self.on_hands(self.shortcut,task)

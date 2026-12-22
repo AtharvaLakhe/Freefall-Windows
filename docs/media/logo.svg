@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Freefall">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B1322"/><stop offset=".62" stop-color="#12284A"/><stop offset="1" stop-color="#2C6CB0"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9CCBF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#sky)"/>
+  <path d="M44 114 A84 78 0 0 1 212 114 Q198 99 184 114 Q170 99 156 114 Q142 99 128 114 Q114 99 100 114 Q86 99 72 114 Q58 99 44 114 Z" fill="url(#canopy)"/>
+  <path d="M46 116 L121 156 M100 116 L122 154 M156 116 L122 154 M210 116 L123 156" fill="none" stroke="#CFE5FB" stroke-width="5" stroke-linecap="round"/>
+  <path d="M120 150 V220 L137 204 L148 229 L161 223 L150 199 H173 Z" fill="#FFFFFF" stroke="#12284A" stroke-width="5" stroke-linejoin="round"/>
+</svg>

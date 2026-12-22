@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freefall for Windows: a free agent that uses your PC for you</title>
+<meta name="description" content="Freefall sees your screen, clicks, types and finishes the job. It is free, open source and runs on your own graphics card.">
+<meta property="og:title" content="Freefall for Windows">
+<meta property="og:description" content="Say it. Then let go. A free, local agent that uses your PC for you.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://atharvalakhe.github.io/Freefall-Windows/">
+<meta property="og:image" content="https://atharvalakhe.github.io/Freefall-Windows/media/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B1322">
+<link rel="icon" href="media/logo.svg" type="image/svg+xml">
+<link rel="preload" href="media/hanken-300.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Hanken;font-weight:300;font-display:swap;src:url(media/hanken-300.woff2) format("woff2")}
+@font-face{font-family:Hanken;font-weight:400;font-display:swap;src:url(media/hanken-400.woff2) format("woff2")}
+@font-face{font-family:Hanken;font-weight:600;font-display:swap;src:url(media/hanken-600.woff2) format("woff2")}
+:root{--ink:#0B1322;--night:#0E1A2E;--dusk:#143055;--ice:#EEF4FB;--mist:#B4C4D8;--haze:#8FA5C0;--horizon:#7DBBF5;--edge:#7dbbf52e;--gut:clamp(20px,5vw,72px);--wide:1180px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;background:var(--ink)}
+body{font:400 18px/1.6 Hanken,"Segoe UI",system-ui,sans-serif;color:var(--mist);background:linear-gradient(var(--ink),var(--night) 45%,#11284a 86%,#173A66);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{font-weight:300;color:var(--ice);line-height:1.06;letter-spacing:-.018em;text-wrap:balance}
+h1{font-size:clamp(54px,7.4vw,116px)}h2{font-size:clamp(38px,4.6vw,66px)}h3{font-size:clamp(25px,2.2vw,32px);line-height:1.18;letter-spacing:-.01em}
+a{color:var(--horizon);text-underline-offset:4px;text-decoration-thickness:1px}
+:focus-visible{outline:2px solid var(--horizon);outline-offset:4px;border-radius:6px}
+img,video{display:block;max-width:100%}
+section{padding:clamp(84px,11vw,168px) var(--gut) 0}
+.in{max-width:var(--wide);margin:auto}.lede{font-size:clamp(19px,1.6vw,23px);line-height:1.5;max-width:34em;margin-top:22px}
+
+/* the jump */
+.hero{position:relative;min-height:min(100svh,980px);padding:0 var(--gut);display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1322d9,#0b132266 42%,#0b132200 62%),linear-gradient(#0b132200 82%,var(--ink))}
+nav{display:flex;align-items:center;gap:30px;padding:26px 0;font-size:17px}
+nav a{color:var(--mist);text-decoration:none}nav a:hover{color:var(--ice)}
+nav .me{display:flex;align-items:center;gap:12px;color:var(--ice);font-weight:600;margin-right:auto;font-size:19px}nav .me img{width:34px}
+.pitch{margin:auto 0;padding:40px 0 13vh;max-width:660px}
+.pitch h1 span{display:block}.pitch .lede{max-width:27em}
+.go{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;margin-top:38px}
+.btn{display:inline-block;background:var(--ice);color:var(--ink);font-weight:600;font-size:19px;line-height:1;padding:20px 30px;border-radius:99px;text-decoration:none;transition:background .2s}
+.btn:hover{background:#fff}.btn:active{background:var(--horizon)}
+.go .txt{color:var(--ice);font-size:19px}
+.fine{font-size:16px;color:var(--mist);margin-top:24px}
+
+/* film and recordings */
+.screen{width:100%;height:auto;border-radius:18px;background:#081020;box-shadow:0 0 0 1px var(--edge),0 50px 110px -30px #02060dd9}
+#film .screen{margin-top:48px;aspect-ratio:16/9}
+.run{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:clamp(28px,4vw,60px);align-items:center;margin-top:clamp(56px,7vw,96px)}
+.run blockquote{margin:0 0 20px;font-weight:300;font-size:clamp(23px,2vw,29px);line-height:1.32;color:var(--ice);letter-spacing:-.005em}
+.run p{font-size:18px}.run .screen{aspect-ratio:8/5}
+.note{font-size:16px;color:var(--haze);max-width:46em;margin-top:40px}
+
+/* the parachute */
+.chute{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(40px,6vw,96px);align-items:center}
+.chute img{width:100%}
+.rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px;margin-top:72px}
+.rules h3{font-size:21px;font-weight:600;letter-spacing:0;margin-bottom:8px}.rules p{font-size:17px;line-height:1.5}
+
+/* one sky, seen through seven windows */
+.panes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:52px}
+.pane{position:relative;overflow:hidden;border-radius:26px;background:#0d1a30;box-shadow:inset 0 0 0 1px var(--edge);padding:34px;display:flex;flex-direction:column;isolation:isolate}
+.pane .sky{position:absolute;z-index:-1;pointer-events:none;max-width:none}
+.pane p{font-size:18px;line-height:1.45;margin-top:10px;max-width:27em}
+.pane .art{margin-top:auto;padding-top:28px;flex-shrink:0}.pane .art>img{width:100%}
+.s7{grid-column:span 7;min-height:432px}.s5{grid-column:span 5;min-height:432px}.s4{grid-column:span 4;min-height:350px}
+.dots{display:grid;grid-template-columns:repeat(24,1fr);gap:5px;margin:8px 0 18px}.dots i{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1.5px #7dbbf57a}.dots i.y{background:var(--horizon);box-shadow:none}
+.dots.t{grid-template-columns:repeat(11,1fr);gap:9px;max-width:330px;margin:0}
+.lab{display:flex;justify-content:space-between;font-size:17px;color:var(--ice)}
+.keys{display:flex;gap:10px;align-items:center}kbd{font:600 19px/1 Hanken,sans-serif;color:var(--ice);border-radius:12px;padding:17px 20px;background:#0a1424cc;box-shadow:inset 0 0 0 1px #7dbbf54d,inset 0 -4px 0 #7dbbf52b}
+.bars img{width:100%}.bars img+img{margin-top:7px}.bars img:nth-child(2){opacity:.62}.bars img:nth-child(3){opacity:.3}
+
+/* before you jump */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(36px,6vw,96px)}
+.two ul,.two ol{padding:0;list-style:none;margin-top:30px}.two li{padding:17px 0;border-top:1px solid var(--edge);line-height:1.5}.two li:last-child{border-bottom:1px solid var(--edge)}
+.two b{font-weight:600;color:var(--ice)}
+ol{counter-reset:n}ol li{counter-increment:n;padding-left:44px!important;position:relative}ol li:before{content:counter(n);position:absolute;left:4px;color:var(--horizon);font-weight:600}
+
+/* the ground */
+.land{position:relative;margin-top:clamp(90px,12vw,180px);padding:0 var(--gut);text-align:center;overflow:hidden}
+.land .arc{position:absolute;left:50%;bottom:0;width:max(1500px,112%);transform:translateX(-50%);z-index:0}
+.land .in{position:relative;z-index:1;padding-bottom:300px}.land .go{justify-content:center}.land .fine{margin-inline:auto}
+footer{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:0 var(--gut) 34px;font-size:16px;color:var(--mist)}footer p+p{margin-top:4px}
+
+/* the altimeter is the page navigation */
+.alt{position:fixed;right:26px;top:50%;height:min(62vh,560px);transform:translateY(-50%);width:44px;z-index:5;display:none}
+.alt:before{content:"";position:absolute;right:15px;top:0;bottom:0;width:1px;background:linear-gradient(#7dbbf500,#7dbbf580 12% 88%,#7dbbf500)}
+.alt a{position:absolute;right:0;height:32px;margin-top:-16px;padding-right:32px;display:flex;align-items:center;white-space:nowrap;font-size:16px;color:var(--ice);text-decoration:none}
+.alt a:after{content:"";position:absolute;right:11px;width:9px;height:1px;background:var(--horizon)}
+.alt a span{opacity:0;transform:translateX(6px);transition:.2s;background:#0a1424e6;border-radius:8px;padding:4px 11px;margin-right:16px}.alt a:hover span,.alt a:focus-visible span{opacity:1;transform:none}
+.alt svg{position:absolute;right:-7px;width:46px;height:62px;margin-top:-46px;pointer-events:none;filter:drop-shadow(0 5px 9px #02060dcc)}
+.alt .can{transform-origin:22px 44px;transform:scale(.12,.3);opacity:0;transition:transform .7s cubic-bezier(.2,1.5,.4,1),opacity .25s}.alt.open .can{transform:none;opacity:1}
+@media(min-width:1340px){.alt{display:block}}
+
+@media(max-width:960px){.run,.chute,.two{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:1fr 1fr}.s7,.s5,.s4{grid-column:span 12;min-height:0}.pane .art{margin-top:0}.chute img{max-width:480px}
+.hero{min-height:0;padding-bottom:min(56svh,74vw)}.hero video{top:auto;bottom:0;height:min(62svh,84vw);object-position:94% 50%;-webkit-mask:linear-gradient(#0000,#000 22%);mask:linear-gradient(#0000,#000 22%)}.hero:after{background:linear-gradient(#0b132200 88%,var(--ink))}.pitch{padding:34px 0 0}}
+@media(max-width:640px){body{font-size:17px}nav a:not(.me):not(.gh){display:none}.rules{grid-template-columns:1fr;gap:26px;margin-top:48px}.pane{padding:26px;border-radius:20px}.screen{border-radius:10px}.btn{width:100%;text-align:center}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <video data-loop muted loop playsinline preload="auto" poster="media/hero.jpg" src="media/hero.mp4" aria-hidden="true" tabindex="-1"></video>
+  <nav>
+    <a class="me" href="#top"><img src="media/logo.svg" alt="">Freefall</a>
+    <a href="#work">See it work</a><a href="#ask">Safety</a><a href="#install">Install</a><a class="gh" href="https://github.com/AtharvaLakhe/Freefall-Windows">GitHub</a>
+  </nav>
+  <div class="pitch">
+    <h1><span>Say it.</span><span>Then let go.</span></h1>
+    <p class="lede">Freefall is a free agent for Windows. It sees your screen, clicks, types and finishes the job, using a model that runs on your own graphics card.</p>
+    <div class="go">
+      <a class="btn" href="https://github.com/AtharvaLakhe/Freefall-Windows/releases/latest/download/Freefall-Setup.exe">Download for Windows</a>
+      <a class="txt" href="#film">Watch the film</a>
+    </div>
+    <p class="fine">Open source. No account, no key, no bill.</p>
+  </div>
+</header>
+
+<section id="film"><div class="in">
+  <h2>From a sentence to a booked table</h2>
+  <video class="screen" controls playsinline preload="none" poster="media/film.jpg" src="media/freefall.mp4"></video>
+</div></section>
+
+<section id="work"><div class="in">
+  <h2>See it work</h2>
+  <p class="lede">The film is a film. These are recordings of the agent doing the job.</p>
+  <div class="run">
+    <div><blockquote>“Find the cheapest direct flight from Pune to Delhi on Friday 8 January 2027.”</blockquote><p>It searched live fares, kept the direct flights, sorted them by price and answered in 16 seconds.</p></div>
+    <video class="screen" data-loop muted loop playsinline preload="metadata" poster="media/run-flight.jpg" src="media/run-flight.mp4" aria-label="Recording: Freefall opens Google Flights, reads the direct flights and reports the cheapest one"></video>
+  </div>
+  <div class="run">
+    <div><blockquote>“Book the best rated Indian place for 4 people at 19:30 under the name Asha Rao.”</blockquote><p>It compared ratings, filled in the form, and stopped for a yes before the last click. 39 seconds in all.</p></div>
+    <video class="screen" data-loop muted loop playsinline preload="metadata" poster="media/run-booking.jpg" src="media/run-booking.mp4" aria-label="Recording: Freefall picks a restaurant, fills in the booking form, asks for approval and confirms"></video>
+  </div>
+  <p class="note">Both were recorded in our automated test browser, then sped up two and three times. The bar and pointer are drawn on top from the run’s own log. The restaurant site is a sample we made, and the test gave the approval, so the pause on that card was added for reading.</p>
+</div></section>
+
+<section id="ask"><div class="in">
+  <div class="chute">
+    <div><h2>Every jump needs a parachute</h2><p class="lede">Before Freefall sends, posts, books, buys, pays or deletes, it stops and shows you what it is about to do. Nothing happens until you say yes. A no lasts for the rest of the task.</p></div>
+    <img src="media/agent-approve.png" width="824" alt="Approval card: Book Saffron Yard for 5 people tonight at 19:30? With the buttons Approve and Don’t do it">
+  </div>
+  <div class="rules">
+    <div><h3>Move the mouse and it waits</h3><p>Your hands always come first. Press Esc twice to stop the task.</p></div>
+    <div><h3>It never types secrets</h3><p>Passwords, one-time codes and card numbers are left for you.</p></div>
+    <div><h3>The microphone starts off</h3><p>It listens while you hold the keys and turns off after each task.</p></div>
+    <div><h3>It checks its own answers</h3><p>A number that never appeared on screen is looked up again or marked as unconfirmed.</p></div>
+  </div>
+</div></section>
+
+<section id="more"><div class="in">
+  <h2>What you get</h2>
+  <div class="panes" id="panes">
+    <div class="pane s7"><h3>It tells you how it went</h3><p>You get a short answer when the job is done, or the reason if it got stuck.</p><div class="art"><img src="media/bar-done.png" alt=""></div></div>
+    <div class="pane s5"><h3>Nothing to pay</h3><p>No account, no key and no monthly bill.</p><div class="art"><svg viewBox="0 0 400 200" width="100%" height="200" aria-hidden="true"><g transform="translate(96 0) scale(1.16)"><path d="M6 82A84 78 0 0 1 174 82Q160 67 146 82Q132 67 118 82Q104 67 90 82Q76 67 62 82Q48 67 34 82Q20 67 6 82Z" fill="#EEF4FB"/><path d="M8 84 88 118M62 84 89 118M118 84 91 118M172 84 92 118" stroke="#B4D5F6" stroke-width="2" fill="none"/><path d="M90 117 112 128V166H68V128Z" fill="#7DBBF5"/><circle cx="90" cy="128" r="3.6" fill="#0B1322"/><text x="90" y="156" text-anchor="middle" font-family="Hanken" font-weight="600" font-size="20" fill="#0B1322">$0</text></g></svg></div></div>
+    <div class="pane s5"><h3>It hears you over the fan</h3><p>48 computer-spoken test commands, played over fan and keyboard noise.</p><div class="art" data-voice></div></div>
+    <div class="pane s7"><h3>Your screen stays on your PC</h3><p>The model and speech recognition run on it. Nothing is sent out unless you pick a cloud model.</p><div class="art"><svg viewBox="0 0 620 200" width="100%" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="70" y="4" width="480" height="164" rx="16" fill="#0a1424cc" stroke="#7DBBF5" stroke-width="2"/><path d="M36 194H584" stroke="#7DBBF5" stroke-width="2"/><path d="M262 168 254 194M358 168 366 194" stroke="#7DBBF5" stroke-width="2"/><g stroke="#EEF4FB" stroke-width="2.2"><rect x="122" y="48" width="66" height="44" rx="6"/><path d="M140 104H170M155 92V104"/><rect x="284" y="48" width="52" height="52" rx="9"/><path d="M298 40V48M310 40V48M322 40V48M298 100V108M310 100V108M322 100V108M276 62H284M276 74H284M276 86H284M336 62H344M336 74H344M336 86H344"/></g><path d="M450 46V100L463 87 472 108 482 104 473 83H491Z" fill="#EEF4FB"/><path d="M206 74H262M356 74H428M421 67 428 74 421 81M255 67 262 74 255 81" stroke="#7DBBF5" stroke-width="2"/><g fill="#EEF4FB" font-family="Hanken" font-size="18" text-anchor="middle"><text x="155" y="142">Sees</text><text x="310" y="142">Decides</text><text x="468" y="142">Clicks</text></g></svg></div></div>
+    <div class="pane s4"><h3>Your hands come first</h3><p>Move the mouse and it waits. Press Esc twice and it stops.</p><div class="art keys"><kbd>Esc</kbd><kbd>Esc</kbd></div></div>
+    <div class="pane s4"><h3>A bar you can shape</h3><p>Set its width, size, place and transparency.</p><div class="art bars"><img src="media/bar.png" alt=""><img src="media/bar.png" alt=""><img src="media/bar.png" alt=""></div></div>
+    <div class="pane s4"><h3>20 of 21 test tasks</h3><p>In 43 seconds on average. We built it on these tasks, so new ones will be harder.</p><div class="art" data-tasks="20/21"></div></div>
+  </div>
+</div></section>
+
+<section id="install"><div class="in two">
+  <div><h2>Install it</h2>
+    <ol><li><b>Open Freefall-Setup.exe.</b> Windows will warn about an unknown publisher, because the installer is not code signed. Compare it with the checksums on the release page, choose More info, then Run anyway.</li>
+    <li><b>Click Install.</b> It fetches the free parts and picks up where it left off if your connection drops.</li>
+    <li><b>Hold Ctrl + Alt + Space</b>, say what you want done, and let go.</li></ol></div>
+  <div><h2>Before you jump</h2>
+    <ul><li><b>Your PC.</b> Windows 10 or 11. An NVIDIA card with 6 GB or more is recommended. Without one it works, but slowly.</li>
+    <li><b>The download.</b> Up to 7 GB, most of it the model.</li>
+    <li><b>It is a small model.</b> It can misread a page or choose badly. Read the card before you approve, and stay at the PC while it works.</li>
+    <li><b>Not tested yet.</b> We have not tried it on a real payment.</li></ul></div>
+</div></section>
+
+<div class="land">
+  <svg class="arc" viewBox="0 0 1500 420" aria-hidden="true"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="750" cy="190" r="820"><stop offset="0" stop-color="#F4FAFF"/><stop offset=".35" stop-color="#7DBBF5"/><stop offset="1" stop-color="#7DBBF5" stop-opacity="0"/></radialGradient><filter id="b" x="-10%" y="-100%" width="120%" height="300%"><feGaussianBlur stdDeviation="20"/></filter></defs><path d="M-60 380Q750 0 1560 380V430H-60Z" fill="#0B1322"/><path d="M-60 380Q750 0 1560 380" fill="none" stroke="url(#g)" stroke-width="24" filter="url(#b)"/><path d="M-60 380Q750 0 1560 380" fill="none" stroke="url(#g)" stroke-width="2.4"/></svg>
+  <div class="in">
+    <h2>Give it something to do</h2>
+    <div class="go"><a class="btn" href="https://github.com/AtharvaLakhe/Freefall-Windows/releases/latest/download/Freefall-Setup.exe">Download for Windows</a><a class="txt" href="https://github.com/AtharvaLakhe/Freefall-Windows">Read the source</a></div>
+  </div>
+  <footer><p>MIT license. An independent edition based on <a href="https://github.com/walidboulanouar/freefall">Freefall by Walid Boulanouar and contributors</a>. Not affiliated with OpenAI.</p></footer>
+</div>
+
+<div class="alt" aria-label="Page sections" role="navigation"><svg viewBox="0 0 46 62"><g class="can"><path d="M2 20A21 19 0 0 1 44 20Q40.500 16 37 20Q33.500 16 30 20Q26.500 16 23 20Q19.500 16 16 20Q12.500 16 9 20Q5.500 16 2 20Z" fill="#EEF4FB"/><path d="M3 21 22 40M16 21 23 40M30 21 23 40M43 21 24 40" stroke="#B4D5F6" stroke-width="1.200" fill="none"/></g><path d="M22 39V57L26.500 52.500 29.500 59.500 33 58 30 51H36.500Z" fill="#fff" stroke="#0B1322" stroke-width="1.400"/></svg></div>
+
+<script>
+const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
+const dots=(n,of,c="")=>`<div class="dots ${c}" role="img" aria-label="${n} of ${of}">${"<i class=y></i>".repeat(n)}${"<i></i>".repeat(of-n)}</div>`;
+$$("[data-voice]").forEach(e=>e.innerHTML=`<div class=lab><span>Version 0.6.1</span><span>0 of 48</span></div>${dots(0,48)}<div class=lab><span>Now</span><span>46 of 48</span></div>${dots(46,48)}`);
+$$("[data-tasks]").forEach(e=>{const[a,b]=e.dataset.tasks.split("/").map(Number);e.innerHTML=dots(a,b,"t")});
+
+// One sky behind all the windows, so the horizon runs from pane to pane.
+const box=$("#panes");
+const sky=()=>{const w=box.clientWidth,h=box.clientHeight;$$(".pane",box).forEach(p=>{let s=$(".sky",p);if(!s){s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("class","sky");s.setAttribute("aria-hidden","true");p.append(s)}
+  s.style.cssText=`left:${-p.offsetLeft+box.offsetLeft}px;top:${-p.offsetTop+box.offsetTop}px;width:${w}px;height:${h}px`;s.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  const up=Math.min(h*.24,w*.22),d=`M${-.1*w} ${h+up*.12}Q${w/2} ${h-up*.88} ${w*1.1} ${h+up*.12}`;
+  s.innerHTML=`<defs><linearGradient id=ps x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#0D192D"/><stop offset="${1-up/h*.4}" stop-color="#1B4376"/></linearGradient><filter id=pb x=-10% y=-60% width=120% height=220%><feGaussianBlur stdDeviation="${up*.125}"/></filter></defs><rect width=${w} height=${h} fill="url(#ps)"/><path d="${d}" stroke="#5EA2E6" stroke-width="${up*.21}" fill=none filter="url(#pb)" opacity=.8 /><path d="${d}V${h}H${-.1*w}Z" fill="#0C1830"/><path d="${d}" stroke="#D5EAFF" stroke-width=2 fill=none />`})};
+new ResizeObserver(sky).observe(box);
+
+// Recordings play while they are on screen. With reduced motion they wait for a click.
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const see=new IntersectionObserver(x=>x.forEach(({target:v,isIntersecting:i})=>i?v.play().catch(()=>{}):v.pause()),{threshold:.2});
+$$("video[data-loop]").forEach(v=>{if(calm){if(!v.closest(".hero"))v.controls=true}else see.observe(v)});
+
+// The altimeter: the pointer falls with the page and the parachute opens at the safety section.
+const alt=$(".alt"),mark=$("svg",alt),stops=[["film","Film"],["work","See it work"],["ask","Safety"],["more","What you get"],["install","Install"]].map(([id,name])=>{const a=document.createElement("a");a.href="#"+id;a.innerHTML=`<span>${name}</span>`;alt.append(a);return[a,$("#"+id)]});
+const place=()=>{const end=document.documentElement.scrollHeight-innerHeight;stops.forEach(([a,s])=>a.style.top=100*Math.min(1,(s.offsetTop+40)/end)+"%");mark.style.top=100*Math.min(1,scrollY/end)+"%";alt.classList.toggle("open",scrollY>$("#ask").offsetTop-innerHeight*.6)};
+addEventListener("scroll",place,{passive:true});addEventListener("resize",place);addEventListener("load",place);place();
+</script>
+</body>
+</html>
