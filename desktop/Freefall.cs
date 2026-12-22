@@ -65,7 +65,7 @@ partial class Freefall {
             var panel=Find<Border>("SettingsPanel");
             panel.Visibility=panel.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         };
-        InitMic();InitAgent();model.Text="auto";
+        InitUpdate();InitMic();InitAgent();model.Text="auto";
         Btn("TestMic").Click+=(o,e)=>TestMicrophone();
         engine.Click+=(o,e)=>Menu(engine,AgentMode?new[]{Free,"LM Studio","OpenRouter","OpenAI","Offline commands"}:new[]{"Offline commands",Free,"Ollama","LM Studio","OpenRouter","OpenAI",Codex},s=>{
             service=s;model.Clear();if(s==Codex||s==Free)model.Text=s==Free?"auto":"default";
@@ -151,7 +151,7 @@ partial class Freefall {
             string scope=handsFree?"the app in front when you say “Freefall”, “Fallfree” or “Ask”":app;
             string note="Allow Freefall to use the mouse and keyboard in "+scope+" "+(continuous?"until you stop listening?":"for this task?")+
                 "\n\n"+service+" may receive your request, that app’s visible windows, text and controls. Account usage limits or costs may apply. Ordinary steps run automatically and can change your work."+
-                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes. Freefall replies aloud. Wait for Listening before speaking again or use STOP while it speaks.":"")+
+                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes.":"")+
                 "\n\nStay with your PC. Press Esc twice during a task to interrupt. Keep a backup of important work.";
             return MessageBox.Show(w,note,"Allow Adaptive control",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK;
         }
@@ -318,7 +318,6 @@ partial class Freefall {
         string request=remember?conversation.Goal(task,activeBinding,goalWindow,DateTime.UtcNow):task;
         if(remember)conversation.Clear();
         busy=true;stopping=false;run.Content="Stop";
-        if(replyAloud && !question)Reply("I'm working on it.");
         string spokenAnswer=null;
         bool passed=false;
         Btn("TestMic").IsEnabled=false;
@@ -382,7 +381,6 @@ partial class Freefall {
             }
         }catch(Exception ex){pad.Text=ex.GetBaseException().Message;}
         finally{
-            if(replyAloud && !stopping)Reply(spokenAnswer??(passed?"I've checked the result.":"Please check the result on screen."));
             child=null;busy=false;stopping=false;
             Btn("TestMic").IsEnabled=!ListeningNow;
             run.Content="Start";

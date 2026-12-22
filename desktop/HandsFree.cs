@@ -104,7 +104,7 @@ partial class Freefall {
         barStatus=message.Replace("\r"," ").Replace("\n"," ");
         barText.Text=barStatus;
         barText.ToolTip=barStatus;
-        state.Text=testing?"Mic test":paused?"Paused":playing!=null?"Speaking":busy||directing?"Working":pending!=""?"Confirm":"Listening";
+        state.Text=testing?"Mic test":paused?"Paused":busy||directing?"Working":pending!=""?"Confirm":"Listening";
         if(paused){lastCaption="";caption.Text="Say “resume listening”";caption.ToolTip=null;}
     }
     void ChooseDesktop(bool active){
@@ -139,9 +139,10 @@ partial class Freefall {
         Label("Hint").Text="Freefall uses your apps and the web to finish it, and asks before anything final.";
         Btn("First").Content="Find a table for two tonight";Btn("Second").Content="Compare flights to Goa";Btn("Third").Content="Draft a leave request";
         Label("Footer").Text=service==Free?"Free and private. The model runs on this PC, so your screen never leaves it.":service+" sees your screen while a task runs.";
-        pad.Text="Press Ctrl + Alt + Space in any app to open the bar. Esc twice stops a task.";
+        pad.Text="Hold Ctrl + Alt + Space in any app and speak. Press Esc twice to stop a task.";
     }
-    const string HelpText="Press Ctrl + Alt + Space in any app, then type or say what you want done, such as “Find a hotel in Goa under 4000 rupees”.\n\n"+
+    const string HelpText="Hold Ctrl + Alt + Space in any app, say what you want done and let go. Or tap it, then talk or type. For example, “Find a hotel in Goa under 4000 rupees”.\n\n"+
+        "Your words appear first. Keep talking to add to them, click them to correct them, or say “cancel”.\n\n"+
         "Freefall asks before it sends, books, pays or deletes. Say “approve” or “don’t do it”, or use the buttons.\n\n"+
         "Move the mouse and Freefall waits. Type or speak during a task to change it. Press Esc twice to stop.\n\n"+
         "The three dots on the bar change its transparency, size and width. Drag it by the dotted handle.\n\n"+
@@ -165,13 +166,12 @@ partial class Freefall {
                 answer="It's "+DateTime.Now.ToString("h:mm tt",System.Globalization.CultureInfo.InvariantCulture)+".";
             if(key=="what day is it" || key=="what is the date" || key=="what day is it today")
                 answer=DateTime.Now.ToString("dddd, MMMM d, yyyy",System.Globalization.CultureInfo.InvariantCulture)+".";
-            if(answer!=null){Report(answer);if(replyAloud)Reply(answer);return;}
+            if(answer!=null){Report(answer);return;}
             if(Adaptive && service==Codex && ListeningNow){
                 Submit(task,true,"",null,replyAloud,true);
                 return;
             }
             Report("For spoken questions, choose Agent under Mode.");
-            if(replyAloud)Reply("Switch to Agent mode for that.");
             return;
         }
         if(key=="show free fall"||key=="show commands"){
@@ -190,7 +190,6 @@ partial class Freefall {
         if(Desktop.NeedsConfirmation(key)&&!confirmed){
             pending=key;pendingWindow=hwnd;expires=DateTime.UtcNow.AddSeconds(12);
             Report("Say “confirm action” within 12s   •   "+key);
-            if(replyAloud)Reply("Please confirm the action shown.");
             return;
         }
         try{
@@ -208,7 +207,6 @@ partial class Freefall {
             var plan=Desktop.ParseBrowser(task,spoken?conversation.Browser(DateTime.UtcNow):"");
             if(plan==null && (key=="open another one" || key=="another one")){
                 Report("Which browser? Try “Open a new tab in Brave”.");
-                if(replyAloud)Reply("Which browser would you like?");
                 return;
             }
             directing=true;
@@ -222,13 +220,11 @@ partial class Freefall {
                     conversation.RememberBrowser(plan==null?"":plan.Name,DateTime.UtcNow);
                 }
                 Report(result??(Adaptive?"Try “Freefall” followed by your goal.":"Choose Adaptive for tasks beyond local commands."));
-                if(replyAloud)Reply(result==null?"I couldn't handle that request.":plan!=null&&plan.Url=="about:blank"?"I've asked the browser.":"Request sent.");
             }
         }catch(Exception ex){
             directing=false;
             if(!closing&&(directStop==null||!directStop.IsCancellationRequested)){
                 Report(ex.GetBaseException().Message);
-                if(replyAloud)Reply("I couldn't do that. Check the message on screen.");
             }
         }
         finally{

@@ -1,6 +1,16 @@
 # Voice commands and other modes
 
-Agent is the default mode. This page covers the rest. Choose one under **Settings > Mode**.
+## Talking to the agent
+
+- **Hold** Ctrl + Alt + Space, speak and let go. This is the most reliable way, because Freefall knows exactly when you are finished.
+- **Tap** it to open the bar and talk hands-free. Freefall starts shortly after you stop speaking.
+- Your words appear in the bar first. Keep talking to add to them, click them to correct them, or say "cancel".
+- During a task, say "stop", or start with "Freefall", "actually", "also", "instead" or "change" to adjust it. Other talk is ignored.
+- On an approval card, say "approve" or "don't do it".
+
+The microphone switches off after each task, and after 20 seconds without speech.
+
+The other modes are below. Choose one under **Settings > Mode**.
 
 ## Hands-free: quick commands, no model
 

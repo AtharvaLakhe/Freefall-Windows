@@ -25,6 +25,7 @@ python -X utf8 desktop\check_speech.py
 | Floating bar | `desktop/Agent.cs`, `desktop/AgentBar.xaml` |
 | Home window | `desktop/Freefall.cs`, `desktop/Main.xaml` |
 | Installer | `desktop/Setup.cs`, `desktop/Setup.xaml` |
+| Updates | `desktop/Update.cs` |
 
 ## Rules that do not bend
 

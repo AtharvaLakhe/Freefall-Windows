@@ -44,6 +44,7 @@
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button Name="Update" Content="Update" Visibility="Collapsed" Background="#EEF4FB" Foreground="#0B1322" MinHeight="36" Margin="0,0,8,0"/>
     <Button Name="SettingsToggle" Content="Settings" Style="{StaticResource Quiet}"/>
     <Button Name="Help" Content="Help" Style="{StaticResource Quiet}"/>
    </StackPanel>
@@ -97,6 +98,13 @@
        <TextBlock Grid.Column="2" Name="Signal" VerticalAlignment="Center" Foreground="#93A7C1" Text="Mic off" FontSize="13"/>
        <Button Grid.Column="3" Name="TestMic" Content="Test" ToolTip="See what Freefall hears without running anything."/>
       </Grid>
+      <DockPanel Margin="1,18,0,0">
+       <Button Name="CheckUpdate" DockPanel.Dock="Right" Content="Check now"/>
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock Name="Version" Foreground="#C6D5E7" TextWrapping="Wrap"/>
+        <CheckBox Name="AutoUpdate" Content="Look for updates when Freefall starts" Foreground="#93A7C1" FontSize="13" Margin="0,6,0,0"/>
+       </StackPanel>
+      </DockPanel>
      </StackPanel>
     </Border>
    </StackPanel>

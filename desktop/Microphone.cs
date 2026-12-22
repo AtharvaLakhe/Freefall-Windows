@@ -196,6 +196,11 @@ partial class Freefall {
             level.Value=Math.Max(value,level.Value*.68);
             Pulse((int)level.Value);
             if(value>=4)last=DateTime.UtcNow;
+            if(AgentVoice && !working && spoken=="" && !holding){
+                double quiet=(DateTime.UtcNow-heardAt).TotalSeconds;
+                if((DateTime.UtcNow-last).TotalSeconds>4)Part<System.Windows.Controls.TextBlock>("Prompt").Text="No sound. Check the microphone in Settings.";
+                if(quiet>20){Stop();return;}
+            }
             signal.Text=value>=4?"Audio in":(DateTime.UtcNow-last).TotalSeconds>5?"Check mic":"Quiet";
         };
         meter.Start();

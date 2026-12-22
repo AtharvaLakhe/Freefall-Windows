@@ -20,6 +20,7 @@ Only the latest release gets fixes.
 - **PowerShell.** Every command is shown first. Permanent deletion, shutdown and downloaded scripts are blocked outright.
 - **Secrets.** Password fields and card numbers are refused.
 - **Local by default.** The model and speech recognition run on the PC. Audio is never written to disk.
+- **Updates.** An update must come from this repository's releases and match the SHA-256 GitHub recorded. It only replaces files in a folder that already holds Freefall, and only after you click.
 - **Downloads.** The voice model is checked against a fixed SHA-256. Ollama's installer must carry a valid Ollama signature. Ollama checks its own model files.
 
 ## Known limits

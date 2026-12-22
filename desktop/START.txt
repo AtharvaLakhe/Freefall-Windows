@@ -8,7 +8,7 @@ This is the portable version. The installer from the same page sets everything u
 3. Type a job, or click Talk. The first time, Freefall downloads its models:
    4.1 GB for the agent and 0.7 GB for voice. This happens once.
 
-Press Ctrl+Alt+Space in any app to open the bar.
+Hold Ctrl+Alt+Space in any app, speak, and let go. Or tap it to talk or type.
 Move the mouse to make Freefall wait. Press Esc twice to stop it.
 It asks before it sends, books, pays or deletes. Read that card before you approve.
 
@@ -16,6 +16,7 @@ The three dots on the bar change its transparency, size and width.
 Drag the bar by its dotted handle.
 
 Your screen and voice stay on this PC unless you pick a cloud model in Settings.
-Settings are kept in bar.txt and microphone.txt in this folder.
+Freefall looks for a new version on GitHub when it starts. You can turn that off in Settings.
+Settings are kept in bar.txt, microphone.txt and no-updates.txt in this folder.
 This build is not code signed. Compare it with SHA256SUMS.txt on the release page.
 Licences are in LICENSE.txt and THIRD-PARTY.txt.

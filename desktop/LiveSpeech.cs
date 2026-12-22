@@ -16,7 +16,10 @@ sealed class LiveSpeech : IDisposable {
     readonly string folder;
     readonly object gate=new object();
     Process engine;
-    volatile bool closed;
+    volatile bool closed,finished;
+    // Stop listening but still deliver what was just said. Used when the talk key is released.
+    internal void Finish(){finished=true;}
+    internal bool Finished{get{return finished;}}
     // Loading the model takes about three seconds, so the bar starts it before anyone speaks.
     internal LiveSpeech(string path){
         folder=path;
@@ -66,7 +69,7 @@ sealed class LiveSpeech : IDisposable {
         var block=new byte[1024];
         try{
             var pipe=p.StandardInput.BaseStream;
-            while(!closed && source.Read(block,0,block.Length)==block.Length){pipe.Write(block,0,block.Length);pipe.Flush();}
+            while(!closed && !finished && source.Read(block,0,block.Length)==block.Length){pipe.Write(block,0,block.Length);pipe.Flush();}
             p.StandardInput.Close();
         }catch(IOException){}catch(InvalidOperationException){}
         Array.Clear(block,0,block.Length);
@@ -117,6 +120,7 @@ partial class Freefall {
                     post(()=>Transcript(words,score,final)),
                     text=>post(()=>{if(AgentVoice)Part<TextBlock>("Prompt").Text=text;else if(barText!=null)barText.Text=text;pad.Text=text;}));
             }catch(Exception ex){error=ex.GetBaseException().Message;}
+            if(worker.Finished){post(()=>{Stop();SpokenSoon(0);});return;}
             post(()=>{Stop();Cancel();pad.Text=mic.Error??error;if(AgentVoice)Part<TextBlock>("Prompt").Text=pad.Text;});
         });
     }
@@ -136,7 +140,6 @@ partial class Freefall {
             return;
         }
         if(key=="stop listening" || key=="cancel task" || key=="pause listening"){Heard(key);return;}
-        if(playing!=null)return;
         if(paused && key!="resume listening")return;
         if(busy || directing)return;
         bool launch=Regex.IsMatch(key,@"^open (brave|chrome|edge|firefox|notepad|calculator)( browser)?$");
@@ -146,13 +149,12 @@ partial class Freefall {
         }
         bool replyAloud=Voice.Addressed(words);
         if(raw.Length==0){
-            if(replyAloud && pending==""){Report("I’m listening. Say “Freefall” with your request.");Reply("I'm listening.");}
+            if(replyAloud && pending==""){Report("I’m listening. Say “Freefall” with your request.");}
             return;
         }
         string route=Voice.Route(raw,Adaptive,replyAloud);
         if(route==""){
             if(pending=="")Report(Adaptive?"Say “Freefall” before a goal.":"Try “Open Brave” or choose Adaptive for a goal.");
-            if(replyAloud)Reply("This request needs Adaptive mode.");
             return;
         }
         Heard(route,replyAloud);

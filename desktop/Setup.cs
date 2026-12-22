@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 // One-file installer for the current user. The app is inside, the large free parts are downloaded:
 // Ollama from ollama.com, the agent model through Ollama and the voice model from Hugging Face.
-// "Setup.exe /uninstall" removes Freefall. "Setup.exe /check FOLDER" unpacks the app and exits, for the build.
+// "Setup.exe /uninstall" removes Freefall. "Setup.exe /update FOLDER" replaces the app files and opens it again. "Setup.exe /check FOLDER" unpacks the app and exits, for the build.
 class Setup {
     const string Model="qwen3.5:4b-mtp-q4_K_M", OllamaUrl="https://ollama.com/download/OllamaSetup.exe", Api="http://127.0.0.1:11434";
     const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Freefall", RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -47,6 +47,7 @@ class Setup {
             }
             if(args.Length>0 && args[0]=="/uninstall")return Remove();
             var app=new Application();
+            if(args.Length==2 && args[0]=="/update"){app.Run(new Setup(Path.GetFullPath(args[1])).w);return 0;}
             app.Run(new Setup().w);
             return 0;
         }catch(Exception ex){
@@ -70,6 +71,44 @@ class Setup {
             if(working && MessageBox.Show(w,"Stop the installation? Finished downloads are kept, so you can carry on later.","Freefall setup",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
             stop.Cancel();
         };
+    }
+    // Update: same window, one step. Settings and models stay where they are.
+    Setup(string folder):this(){
+        while(steps.Count>1){steps.RemoveAt(1);Find<StackPanel>("Steps").Children.RemoveAt(1);}
+        Find<StackPanel>("Choices").Visibility=Visibility.Collapsed;
+        Find<Button>("Go").Visibility=Find<Button>("Leave").Visibility=Visibility.Hidden;
+        Find<TextBlock>("Headline").Text="Updating Freefall";
+        Find<TextBlock>("Line").Text="This takes a few seconds. Your settings and models are kept.";
+        Find<TextBlock>("Place").Text="Updating "+folder;
+        w.ContentRendered+=async(o,e)=>{
+            try{
+                await Task.Run(()=>{
+                    // Only a folder that already holds Freefall is ever written to.
+                    if(!File.Exists(Path.Combine(folder,"Freefall.exe")) || !File.Exists(Path.Combine(folder,"runtime","agent.py")))throw new IOException("Freefall was not found in "+folder+".");
+                    Show(0,0,"Waiting for Freefall to close");
+                    for(int i=0;Running(folder);i++){if(i>60)throw new IOException("Close Freefall, then update again.");Thread.Sleep(500);}
+                    Unpack(folder,p=>Show(0,p,"Replacing files"));
+                    if(String.Equals(folder.TrimEnd('\\'),Home,StringComparison.OrdinalIgnoreCase))Register(File.Exists(DesktopLink),StartsAtLogin());
+                    Show(0,100,"Done");
+                });
+                Process.Start(new ProcessStartInfo(Path.Combine(folder,"Freefall.exe")){WorkingDirectory=folder});
+                w.Close();
+            }catch(Exception ex){
+                Show(0,-1,"Not finished");
+                Find<TextBlock>("Headline").Text="Freefall was not updated";
+                Find<TextBlock>("Line").Text=ex.GetBaseException().Message;
+                Find<Button>("Leave").Content="Close";Find<Button>("Leave").Visibility=Visibility.Visible;
+            }
+        };
+    }
+    static bool StartsAtLogin(){using(var run=Registry.CurrentUser.OpenSubKey(RunKey))return run!=null && run.GetValue("Freefall")!=null;}
+    static bool Running(string folder){
+        string root=folder.TrimEnd('\\')+"\\";
+        foreach(var name in new[]{"Freefall","python","freefall-windows"})foreach(var p in Process.GetProcessesByName(name))using(p){
+            try{if(p.MainModule.FileName.StartsWith(root,StringComparison.OrdinalIgnoreCase))return true;}
+            catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+        }
+        return false;
     }
     void Add(string title,string what,string size){
         var row=new Grid{Margin=new Thickness(0,0,0,15)};
@@ -135,10 +174,7 @@ class Setup {
 
     // ---- the app
     static void Unpack(string target,Action<double> progress){
-        foreach(var p in Process.GetProcessesByName("Freefall"))using(p){
-            try{if(String.Equals(Path.GetDirectoryName(p.MainModule.FileName),target,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Close Freefall, then try again.");}
-            catch(System.ComponentModel.Win32Exception){}
-        }
+        if(Running(target))throw new InvalidOperationException("Close Freefall, then try again.");
         Directory.CreateDirectory(target);
         string root=Path.GetFullPath(target).TrimEnd('\\')+"\\";
         using(var zip=new ZipArchive(Resource("app.zip"))){

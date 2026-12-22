@@ -8,7 +8,7 @@ foreach($need in 'Freefall.exe','runtime\python.exe','runtime\agent.py','runtime
     if(!(Test-Path -LiteralPath (Join-Path $App $need))){throw "Missing $need"}
 }
 # Models are downloaded on the user's PC. Personal settings never ship.
-foreach($no in 'microphone.txt','bar.txt','start-adaptive.txt','show-in-recordings.txt','runtime\speech\encoder.int8.onnx','runtime\speech\base.en.bin'){
+foreach($no in 'microphone.txt','bar.txt','no-updates.txt','start-adaptive.txt','show-in-recordings.txt','runtime\speech\encoder.int8.onnx','runtime\speech\base.en.bin'){
     if(Test-Path -LiteralPath (Join-Path $App $no)){throw "Remove $no from the staged app first"}
 }
 $zip=Join-Path $Out "Freefall-$Version-win-x64.zip"

@@ -19,7 +19,7 @@ It runs on your own graphics card. No account, no key, no bill.
 
 ## What it does
 
-Press **Ctrl + Alt + Space** in any app and say or type what you want done.
+Hold **Ctrl + Alt + Space** in any app, say what you want done, and let go. Or tap it and type.
 
 > Find the cheapest direct flight from Pune to Delhi next Friday
 >
@@ -29,7 +29,7 @@ Press **Ctrl + Alt + Space** in any app and say or type what you want done.
 >
 > Open Calculator and work out 48 times 365
 
-Freefall looks at the screen, opens what it needs, and uses the real mouse and keyboard until the job is done. The small bar shows each step.
+Freefall looks at the screen, opens what it needs, and uses the real mouse and keyboard until the job is done. The small bar shows each step. Your words appear before anything runs, so you can add to them, click to correct them or say "cancel".
 
 <img src="media/home.png" width="720" alt="The Freefall home window asking: What would you like done?">
 
@@ -53,6 +53,7 @@ Windows will warn that the installer is from an unknown publisher, because it is
 - **It asks before anything final.** Sending, posting, booking, buying, paying and deleting wait for your approval, and so does every PowerShell command. The card shows what is filled in. A no lasts for the rest of the task.
 - **Your hands come first.** Move the mouse and Freefall waits. Type or speak during a task to change it. Press **Esc twice** to stop.
 - **It never types secrets.** For passwords, one-time codes, card numbers and CAPTCHAs it hands the PC to you.
+- **The microphone is off until you use it.** It switches off again after each task, so voices in the room or a video cannot start one.
 - **Your screen stays on your PC.** The model and speech recognition run locally, and audio is never written to disk. If you pick a cloud model in Settings, your screen goes to that provider.
 
 ## How well does it work?
@@ -69,11 +70,15 @@ Voice, on 48 spoken commands in Indian and American English. The voices were gen
 
 | Understood in full | Version 0.6.1 | Version 0.7.0 |
 | --- | --- | --- |
-| Quiet room | 29 of 48 | 42 of 48 |
-| Fan and keyboard noise | 0 of 48 | 44 of 48 |
-| Quiet speaker | 23 of 48 | 45 of 48 |
+| Quiet room | 29 of 48 | 44 of 48 |
+| Fan and keyboard noise | 0 of 48 | 46 of 48 |
+| Quiet speaker | 23 of 48 | 46 of 48 |
 
 **Known limits.** It can misread a page or choose badly, so read the approval card before you agree. Approval depends on button names, and an unlabelled or oddly named button can be missed. Stay at the PC while it works and keep sensitive windows closed.
+
+## Stay up to date
+
+Freefall looks for a new release when it starts and shows an **Update** button if there is one. One click downloads it, checks it against the checksum GitHub recorded, and reopens the app with your settings and models in place. You can switch the check off in **Settings**.
 
 ## Make the bar yours
 

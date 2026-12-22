@@ -44,7 +44,7 @@ partial class Freefall {
             var host=HwndSource.FromHwnd(new WindowInteropHelper(w).Handle);
             if(agentPreview || !RegisterHotKey(host.Handle,AgentHotkey,0x4003,0x20))return;
             host.AddHook(delegate(IntPtr hwnd,int msg,IntPtr wp,IntPtr lp,ref bool handled){
-                if(msg==0x312 && wp.ToInt64()==AgentHotkey){handled=true;OpenAgent();}
+                if(msg==0x312 && wp.ToInt64()==AgentHotkey){handled=true;TalkKey();}
                 return IntPtr.Zero;
             });
         };
@@ -111,7 +111,12 @@ partial class Freefall {
         agentBar.SourceInitialized+=(o,e)=>Conceal((Window)o,0x80|0x08000000);
         var box=Part<TextBox>("Box");
         box.TextChanged+=(o,e)=>Part<TextBlock>("Prompt").Visibility=box.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
-        box.PreviewMouseDown+=(o,e)=>FocusAgent();
+        box.PreviewMouseDown+=(o,e)=>{
+            // Click the words to correct them before they run.
+            if(spoken!=""){string words=spoken;ForgetSpoken();if(ListeningNow)Stop();box.Text=words;box.CaretIndex=words.Length;}
+            FocusAgent();
+        };
+        box.PreviewTextInput+=(o,e)=>{if(ListeningNow && !working && spoken=="")Stop();};
         box.PreviewKeyDown+=(o,e)=>{
             if(e.Key==Key.Enter && (Keyboard.Modifiers&ModifierKeys.Shift)==0){e.Handled=true;AgentSend(box.Text);}
         };
@@ -227,6 +232,7 @@ partial class Freefall {
     void CloseAgent(){
         var old=agentBar;
         if(old==null)return;
+        ForgetSpoken();
         if(ListeningNow)Stop();
         agentBar=null;
         CoolSpeech();EndAgent();
@@ -349,12 +355,10 @@ partial class Freefall {
             case "point":PointAt(Convert.ToDouble(data["x"]),Convert.ToDouble(data["y"]),Convert.ToInt32(data["ms"]));break;
             case "dodge":dodged=!dodged;PlaceAgent();break;
             case "approve":
-                ShowCard("approve",text,get("detail"),"Approve","Don’t do it");
-                Reply("I need your approval.");break;
+                ShowCard("approve",text,get("detail"),"Approve","Don’t do it");break;
             case "ask":
                 bool hand=get("handoff")=="True";
                 ShowCard(hand?"handoff":"ask",text,hand?"Freefall won’t touch anything while you do this.":"",hand?"I’ve done it":"","Skip this step");
-                Reply(text);
                 if(!hand)FocusAgent();
                 break;
             case "done":case "error":case "stopped":
@@ -366,7 +370,9 @@ partial class Freefall {
                 Part<Grid>("AnswerBox").Visibility=Visibility.Visible;
                 ClearCard();PlaceAgent();
                 pad.Text=answer.Text;
-                if(kind=="done")Reply(text.Length>280?"All done. The details are on screen.":text);
+                // One task per talk. Voices in the room or a video must not start the next one.
+                if(ListeningNow)Stop();
+                
                 break;
         }
     }
@@ -392,8 +398,9 @@ partial class Freefall {
     }
 
     void AgentTalk(){
-        if(ListeningNow){Stop();return;}
+        if(ListeningNow){if(live!=null && !working)live.Finish();else Stop();return;}
         if(asking=="allow")return;
+        ForgetSpoken();heardAt=DateTime.UtcNow;
         if(!LiveSpeech.Available(SpeechFolder)){Part<TextBlock>("Prompt").Text="The voice engine is missing. Type instead.";return;}
         try{StartLocalSpeech();}
         catch(Exception ex){Stop();Part<TextBlock>("Prompt").Text=ex.GetBaseException().Message;}
@@ -406,29 +413,79 @@ partial class Freefall {
         Part<Glyph>("MicIcon").Visibility=on?Visibility.Collapsed:Visibility.Visible;
         Part<StackPanel>("Levels").Visibility=on?Visibility.Visible:Visibility.Collapsed;
         ShowControls();
-        if(on && !working)Part<TextBlock>("Prompt").Text="Listening";
+        if(on && !working)Part<TextBlock>("Prompt").Text=holding?"Listening. Let go when you’re done.":"Listening";
     }
     void AgentPulse(int value){
         var shape=new[]{.55,1,.75,.45};
         var bars=Part<StackPanel>("Levels").Children;
         for(int i=0;i<4;i++)((FrameworkElement)bars[i]).Height=3+shape[i]*14*Math.Min(1,value/35.0);
     }
+    // Tap Ctrl + Alt + Space to open the bar and talk. Hold it to talk for exactly as long as it is held.
+    [DllImport("user32.dll",EntryPoint="GetAsyncKeyState")] static extern short KeyDown(int key);
+    System.Windows.Threading.DispatcherTimer talkKey,sendSoon;
+    bool holding;
+    string spoken="";
+    DateTime heardAt;
+    void TalkKey(){
+        if(talkKey!=null)return;
+        bool was=ListeningNow;
+        OpenAgent();
+        if(agentBar==null || !allowed)return;
+        if(was && !working){AgentTalk();return;}
+        var began=DateTime.UtcNow;
+        if(!was)AgentTalk();
+        talkKey=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
+        talkKey.Tick+=(o,e)=>{
+            bool down=KeyDown(0x20)<0;
+            if(!holding && down && (DateTime.UtcNow-began).TotalMilliseconds>450 && agentBar!=null){
+                holding=true;Part<TextBlock>("Prompt").Text="Listening. Let go when you’re done.";
+            }
+            if(down)return;
+            talkKey.Stop();talkKey=null;
+            if(holding){holding=false;if(live!=null)live.Finish();}
+        };
+        talkKey.Start();
+    }
+    void ForgetSpoken(){spoken="";if(sendSoon!=null){sendSoon.Stop();sendSoon=null;}}
+    // Show the words for a moment first. Keep talking to add to them, say “cancel” to drop them.
+    void SpokenSoon(int ms){
+        if(sendSoon!=null)sendSoon.Stop();
+        if(spoken=="" || agentBar==null)return;
+        sendSoon=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(Math.Max(1,ms))};
+        sendSoon.Tick+=(o,e)=>{string words=spoken;ForgetSpoken();if(words!="")AgentSend(words);};
+        sendSoon.Start();
+    }
     void AgentHeard(string words,float score,bool final){
         var prompt=Part<TextBlock>("Prompt");
-        if(playing!=null)return;
-        if(!final){if(words!="")prompt.Text=words;return;}
+        heardAt=DateTime.UtcNow;
+        if(!final){
+            if(words=="")return;
+            if(!working || asking!="")prompt.Text=(spoken+" "+words).Trim();
+            if(spoken!="")SpokenSoon(3500);
+            return;
+        }
         string said=Voice.Command(words,1,true),key=Desktop.Normalize(said);
-        if(key=="stop listening"){Stop();return;}
-        if(working && Regex.IsMatch(key,@"^(stop|stop it|cancel|cancel task|cancel that|stop task)$")){prompt.Text="Stopping";StopAgent();return;}
-        if(key.Length<2){prompt.Text="I didn’t catch that. Say it again.";return;}
-        prompt.Text=words;
+        if(key=="stop listening"){ForgetSpoken();Stop();return;}
+        if(working && Regex.IsMatch(key,@"^(please )?(stop|cancel|abort)( it| that| task| the task| now)?( please)?$")){prompt.Text="Stopping";StopAgent();return;}
+        if(key.Length<2)return;
         if(asking=="approve"){
             // A stray yes in the room must not spend money, so only the word on the button counts.
             if(Regex.IsMatch(key,@"^(i )?approved?( it| that)?$"))Decide(true);
             else if(Regex.IsMatch(key,@"^(no|don['’]?t( do it)?|do not( do it)?|cancel|stop)$"))Decide(false);
             else prompt.Text="Say “approve” or “don’t do it”.";
+            return;
         }
-        else if(asking=="handoff" && Regex.IsMatch(key,@"^(i['’]?ve done it|i have done it|done|continue|i['’]?m done)$"))Decide(true);
-        else AgentSend(said);
+        if(asking=="handoff" && Regex.IsMatch(key,@"^(i['’]?ve done it|i have done it|done|continue|i['’]?m done)$")){Decide(true);return;}
+        if(asking!=""){AgentSend(said);return;}
+        if(working){
+            // Other people and videos talk too. A change to a running task has to sound like one.
+            if(Voice.Addressed(words) || Regex.IsMatch(key,@"^(actually|also|instead|change|make it|wait|and also|no|not)\b"))AgentSend(said);
+            else prompt.Text="Say “Freefall” first to change the task";
+            return;
+        }
+        if(Regex.IsMatch(key,@"^(cancel|cancel that|never mind|nevermind|forget it|clear)$")){ForgetSpoken();prompt.Text="Cleared. Say it again.";return;}
+        spoken=(spoken+" "+said).Trim();
+        prompt.Text=spoken;
+        SpokenSoon(holding||(live!=null&&live.Finished)?0:650);
     }
 }

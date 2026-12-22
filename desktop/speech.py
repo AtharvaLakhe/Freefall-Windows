@@ -7,10 +7,12 @@ python speech.py             listen on stdin
 python speech.py --download  fetch the speech model once, with progress
 """
 import hashlib
+import collections
 import json
 from pathlib import Path
 import re
 import sys
+import threading
 import time
 import urllib.request
 
@@ -36,12 +38,17 @@ FIXES=[(re.compile(r"\b(in|and|on|using|with) (?:breathe|brey|bray|grey|gray|bre
        (re.compile(r"^open (?:breathe|brey|bray|breve|grave|braves)\b",re.I),"Open Brave"),
        (re.compile(r"\b(?:free fall|fall free|three fall|freefold)\b",re.I),"Freefall"),
        (re.compile(r"\byou tube\b",re.I),"YouTube"),(re.compile(r"\bwhats? app\b",re.I),"WhatsApp"),
+       (re.compile(r"\bn[eo]t?[ -]?pad\b",re.I),"Notepad"),(re.compile(r"^((?:open|play|search|find) (?!chrome|edge|firefox|opera).+?) (?:and|in) (?:brave|bre|brave browser)\b(?=[.!?]?$)",re.I),r"\1 in Brave"),
        (re.compile(r"\bnote ?pad\b|\bnot bad and (?=write|right|type)",re.I),lambda m:"Notepad and " if "and" in m[0].lower() else "Notepad"),
        (re.compile(r"^(open notepad and) right\b",re.I),r"\1 write"),(re.compile(r"\bg ?mail\b",re.I),"Gmail"),
        (re.compile(r"^(?:a )?proof\b(?=[.!?]?$)",re.I),"Approve")]
 
+FILLER=re.compile(r"^(uh+|um+|hm+|mm+|ah+|oh|er+|huh|yeah|okay|ok|so|the|and|a|i)[.!?,]*$",re.I)
+
 def tidy(text):
     text=" ".join(text.split())
+    if FILLER.match(text):
+        return ""
     for pattern,to in FIXES:
         text=pattern.sub(to,text)
     return text
@@ -89,37 +96,43 @@ class Listener:
             joiner=str(folder/"joiner.int8.onnx"),tokens=str(folder/"tokens.txt"),num_threads=threads,model_type="nemo_transducer")
         config=sherpa_onnx.VadModelConfig()
         config.silero_vad.model=str(folder/"silero_vad.onnx")
-        config.silero_vad.threshold=.35
-        config.silero_vad.min_silence_duration=.1
+        config.silero_vad.threshold=.5
+        config.silero_vad.min_silence_duration=.05
         config.silero_vad.min_speech_duration=.1
         config.sample_rate=RATE
         self.vad=sherpa_onnx.VoiceActivityDetector(config,buffer_size_in_seconds=30)
         self.floor,self.loud=.004,.02
         self.reset()
 
+    behind=staticmethod(lambda:0.0)                       # seconds of audio still waiting
+    cost=.15                                              # how long recognition takes on this PC right now
+
     def reset(self):
         self.audio,self.speaking,self.quiet,self.voiced,self.shown,self.text=[],False,0,0,0,None
+        self.caption,self.steady="",0
 
     def level(self,frame):
         """Bring quiet microphones up to a normal level without lifting the room noise over it."""
         rms=float(self.np.sqrt(self.np.mean(frame*frame)))+1e-6
         self.floor=min(rms,self.floor*1.004)              # drops at once, creeps up slowly
         self.loud=max(rms,self.loud*.998)
-        return frame*max(1.0,min(14.0,.09/self.loud,.02/self.floor))
+        return frame*max(1.0,min(14.0,.09/self.loud,.013/self.floor))
 
     def decode(self):
+        began=time.monotonic()
         audio=self.np.concatenate(self.audio)
         audio=audio*min(8.0,.6/max(1e-3,float(self.np.abs(audio).max())))
         stream=self.model.create_stream()
         stream.accept_waveform(RATE,self.np.concatenate([audio,self.np.zeros(RATE//5,"float32")]))
         self.model.decode_stream(stream)
+        self.cost=.6*self.cost+.4*(time.monotonic()-began)
         return tidy(stream.result.text)
 
     def patience(self,text):
         words=re.sub(r"[^a-z' ]","",text.lower().replace("’","'")).strip()
         if CONTROL.match(words):
             return .4
-        return 2.0 if DANGLING.search(words) else 1.05
+        return 1.9 if DANGLING.search(words) else .95
 
     def feed(self,frame):
         frame=self.level(frame)
@@ -132,10 +145,17 @@ class Listener:
             self.speaking=True
             self.quiet,self.text=0,None
             self.voiced+=step
-            if self.voiced-self.shown>=.5:
-                self.shown=self.voiced
+            # Live captions are a courtesy. They never delay the finished phrase.
+            if self.voiced-self.shown>=max(.35,3*self.cost) and self.behind()<.2:
+                since,self.shown=self.voiced-self.shown,self.voiced
                 text=self.decode()
-                if text:
+                # In a noisy room the detector can keep hearing speech. Words that stopped changing mean it is over.
+                self.steady=self.steady+since if text==self.caption else 0
+                self.caption=text
+                if text and self.steady>=self.patience(text)-.1:
+                    self.reset()
+                    self.heard(text,True)
+                elif text:
                     self.heard(text,False)
         elif not self.speaking:
             self.audio=self.audio[-14:]                   # keep 0.45 s of lead-in
@@ -145,12 +165,20 @@ class Listener:
             if self.quiet>=.35 and self.text is None:
                 self.text=self.decode()
             if self.text is not None and self.quiet>=self.patience(self.text):
-                text=self.text
+                text,tail=self.text,self.audio[-14:]
                 self.reset()
+                self.audio=tail                           # the next words may already have begun
                 if text:
                     self.heard(text,True)
         if len(self.audio)*step>28:                       # never run a phrase that was cut off
             self.reset()
+
+    def flush(self):
+        """The user let go of the key. Whatever was said is the whole phrase."""
+        text=self.decode() if self.speaking and self.voiced>.12 else ""
+        self.reset()
+        if text:
+            self.heard(text,True)
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
@@ -172,10 +200,32 @@ def main():
     except Exception as exc:
         say(error=str(exc)[:300] or type(exc).__name__)
         return
-    say(ready=True)
     import numpy
-    while len(block:=sys.stdin.buffer.read(FRAME*2))==FRAME*2:
-        listener.feed(numpy.frombuffer(block,"<i2").astype("float32")/32768)
+    # A separate thread empties the pipe, so the microphone never has to wait for recognition and drop words.
+    waiting,arrived,ended=collections.deque(),threading.Event(),threading.Event()
+    def listen():
+        while len(block:=sys.stdin.buffer.read(FRAME*2))==FRAME*2:
+            waiting.append(block)
+            arrived.set()
+        ended.set()
+        arrived.set()
+    listener.behind=lambda:len(waiting)*FRAME/RATE
+    if sys.platform=="win32":
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(),0x8000)     # stay responsive when the PC is busy
+    listener.audio=[numpy.zeros(FRAME,"float32")]*20
+    listener.decode()                                     # the first run is slow, so do it before anyone speaks
+    listener.reset()
+    threading.Thread(target=listen,daemon=True).start()
+    say(ready=True)
+    while True:
+        while waiting:
+            listener.feed(numpy.frombuffer(waiting.popleft(),"<i2").astype("float32")/32768)
+        if ended.is_set():
+            listener.flush()
+            return
+        arrived.wait(.5)
+        arrived.clear()
 
 if __name__=="__main__":
     main()

@@ -1,5 +1,4 @@
 using System;
-using System.Speech.Synthesis;
 using System.Text.RegularExpressions;
 
 // Short-lived hints only. Never carry a screenshot, a model response or a
@@ -27,60 +26,5 @@ internal sealed class Conversation {
 
 partial class Freefall {
     readonly Conversation conversation=new Conversation();
-    SpeechSynthesizer speaker;
-    Prompt playing;
-#if PREVIEW
-    System.IO.MemoryStream replyAudio;
-#endif
-    void ResetConversation(){
-        conversation.Clear();
-        playing=null;
-        if(input!=null)input.SuppressPlayback(false);
-        if(speaker!=null){
-            try{speaker.SpeakAsyncCancelAll();speaker.Dispose();}catch(InvalidOperationException){}
-            speaker=null;
-        }
-    }
-    // Keep synthesized replies out of both speech recognizers.
-    void Reply(string phrase){
-        if(!ListeningNow || input==null || testing || closing || paused)return;
-        try{
-            if(speaker==null){
-                speaker=new SpeechSynthesizer();
-                // Prefer an installed British English voice. Keep the default if unavailable.
-                foreach(var voice in speaker.GetInstalledVoices()){
-                    if(voice.Enabled && voice.VoiceInfo.Culture.Name=="en-GB"){
-                        speaker.SelectVoice(voice.VoiceInfo.Name);
-                        break;
-                    }
-                }
-#if PREVIEW
-                speaker.SetOutputToWaveStream(replyAudio);
-#else
-                speaker.SetOutputToDefaultAudioDevice();
-#endif
-                speaker.SpeakCompleted+=(s,e)=>w.Dispatcher.BeginInvoke(new Action(()=>{
-                    if(s!=speaker || e.Prompt!=playing)return;
-                    if(input!=null)input.SuppressPlayback(false);
-                    var reset=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
-                    reset.Tick+=(sender,args)=>{
-                        reset.Stop();
-                        if(s!=speaker || e.Prompt!=playing)return;
-                        playing=null;
-                        if(state!=null)Report(pad.Text);
-                    };
-                    reset.Start();
-                    if(e.Error!=null)Label("Hint").Text="Check Windows speech output.";
-                }));
-            }
-            speaker.SpeakAsyncCancelAll();
-            input.SuppressPlayback(true);
-            playing=speaker.SpeakAsync(phrase);
-            if(state!=null)state.Text="Speaking";
-        }catch(Exception){ // A missing voice or audio output must not disable commands.
-            playing=null;
-            input.SuppressPlayback(false);
-            Label("Hint").Text="Voice reply unavailable. Check Windows speech output.";
-        }
-    }
+    void ResetConversation(){conversation.Clear();}
 }

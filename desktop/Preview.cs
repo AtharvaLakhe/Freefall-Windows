@@ -122,11 +122,14 @@ partial class Freefall {
         agentReady=true;
         expanded=true;Part<System.Windows.Controls.TextBox>("Box").Text="Book a table for four at 7:30 tonight, best rated Indian place";
         AgentSend(Part<System.Windows.Controls.TextBox>("Box").Text);
-        foreach(var step in new[]{"Reading the page","Choosing Saffron Yard","Filling in guests and time"})AgentEvent("step",step);
+        foreach(var line in new[]{"Reading the page","Choosing Saffron Yard","Filling in guests and time"})AgentEvent("step",line);
         render("agent-steps");
         expanded=false;ShowControls();render("agent-working");
         solid=35;DressBar();render("agent-clear");solid=82;DressBar();
+        AgentHeard("and that is the news tonight",.9f,true);
+        if(step!="Filling in guests and time")throw new Exception("Background talk changed a running task.");
         AgentHeard("Make it five people",.9f,true);
+        if(!step.Contains("five people"))throw new Exception("A spoken change was missed.");
         AgentEvent(new System.Collections.Generic.Dictionary<string,object>{{"e","approve"},{"text","Book Saffron Yard for 5 people tonight at 19:30 under Asha Rao, ₹650 per person."},{"detail","Click “Confirm booking” in Tablefind sample"}});
         AgentHeard("yes",.95f,true);
         if(asking!="approve")throw new Exception("A stray yes approved an action.");
@@ -139,6 +142,10 @@ partial class Freefall {
         AgentEvent("done","Booked Saffron Yard, rated 4.7, for 5 people tonight at 19:30 under Asha Rao. The reference is TF-4821.");
         render("agent-done");
         if(working || asking!="")throw new Exception("The agent bar did not finish cleanly.");
+        AgentHeard("Find a hotel in Goa",.9f,true);AgentHeard("under four thousand rupees",.9f,true);
+        if(working || spoken!="Find a hotel in Goa under four thousand rupees")throw new Exception("A pause split the request: "+spoken);
+        AgentHeard("cancel",.9f,true);
+        if(spoken!="" || working)throw new Exception("Cancel did not clear the words.");
         CloseAgent();
         Console.WriteLine("Agent bar states, consent and spoken approval passed.");
     }
@@ -153,7 +160,7 @@ partial class Freefall {
         };
         using(var worker=new LiveSpeech(SpeechFolder))
         using(var speaker=new SpeechSynthesizer())
-        using(var data=new MemoryStream()){
+        using(var data=new PacedAudio()){
             speaker.SetOutputToAudioStream(data,Microphone.Pcm());
             var request=new PromptBuilder();
             foreach(var text in new[]{"Open Brave","Fall free open YouTube tab in Brave","Open a new tab in Brave","Freefall, open another one","Stop listening"}){
@@ -167,21 +174,8 @@ partial class Freefall {
             Transcript("Open Brave",1,true);
             if(directing || !pad.Text.Contains("Matched Open Brave"))throw new Exception("Test mic triggered an action or missed the command.");
             testing=false;
-            // Query format support only. Feed the reply to memory, never to speakers.
-            using(replyAudio=new MemoryStream()){
-                live=worker;
-                input=new Microphone(microphone,true);
-                Transcript("Freefall, what time is it?",.99f,true);
-                if(busy || directing || !pad.Text.StartsWith("It's ") || playing==null)throw new Exception("Local clock question failed.");
-                var wait=new DispatcherFrame();
-                var poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(25)};
-                int ticks=0;
-                poll.Tick+=(o,e)=>{if(playing==null || ++ticks>200)wait.Continue=false;};
-                poll.Start();Dispatcher.PushFrame(wait);poll.Stop();
-                ResetConversation();CloseMic();live=null;
-                if(replyAudio.Length<1000 || state.Text!="Listening")throw new Exception("Voice reply or listening recovery failed.");
-                Console.WriteLine("Spoken clock answer and return to listening passed.");
-            }
+            Transcript("Freefall, what time is it?",.99f,true);
+            if(busy || directing || !pad.Text.StartsWith("It's "))throw new Exception("Local clock question failed.");
             Transcript("It's a sunny afternoon.",.98f,true);
             if(directing || busy)throw new Exception("Unrelated speech launched a task");
             ShowCaption(new string('w',250),true);

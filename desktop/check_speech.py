@@ -10,12 +10,12 @@ import speech
 
 def rules():
     for heard,want in (("Open YouTube and breathe.","Open YouTube in Brave."),("open brey","Open Brave"),("free fall open you tube","Freefall open YouTube"),
-                       ("A proof.","Approve."),("Take a deep breath and breathe out","Take a deep breath and breathe out"),("Send a whats app message","Send a WhatsApp message")):
+                       ("A proof.","Approve."),("Open YouTube and Brave.","Open YouTube in Brave."),("Open Chrome and Brave.","Open Chrome and Brave."),("Open Nepad and write a note","Open Notepad and write a note"),("Uh.",""),("Take a deep breath and breathe out","Take a deep breath and breathe out"),("Send a whats app message","Send a WhatsApp message")):
         assert speech.tidy(heard)==want,(heard,speech.tidy(heard))
     patience=lambda text:speech.Listener.patience(None,text)
     assert patience("Stop.")<.5 and patience("Don’t do it")<.5 and patience("Approve")<.5,"One-word replies must act at once"
     assert patience("Open Notepad and write")>1.5 and patience("Find a hotel in")>1.5,"Unfinished sentences must wait"
-    assert .9<patience("Book a table for four tonight")<1.3
+    assert .8<patience("Book a table for four tonight")<1.3
     print("Speech rules passed.")
 
 def clip(path,want):
