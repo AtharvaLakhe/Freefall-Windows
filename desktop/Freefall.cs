@@ -23,9 +23,10 @@ partial class Freefall {
     readonly TextBox command,model,pad;
     readonly Button target,engine,mode,listen,run;
     SpeechRecognitionEngine speech;
-    string service="Offline commands", action="Preview", app="", binding="", draft="";
+    string service=Free, action="Agent", app="", binding="", draft="";
     bool busy,closing,stopping;
     Process child;
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
     T Find<T>(string name) where T:class { return (T)w.FindName(name); }
     TextBlock Label(string n){ return Find<TextBlock>(n); }
     Button Btn(string n){ return Find<Button>(n); }
@@ -36,14 +37,14 @@ partial class Freefall {
             ui.Run(appWindow.w);
             return 0;
         } catch(Exception ex) {
-            MessageBox.Show(ex.GetBaseException().Message,"Freefall Voice");
+            MessageBox.Show(ex.GetBaseException().Message,"Freefall");
             return 1;
         }
     }
     internal Freefall() {
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
             w=(Window)XamlReader.Load(stream);
-        w.FontFamily=new FontFamily(new Uri(Base),"./runtime/fonts/#Nunito");
+        w.FontFamily=new FontFamily(new Uri(Base),"./runtime/fonts/#Hanken Grotesk");
         w.MaxHeight=SystemParameters.WorkArea.Height;
         w.Width=Math.Min(w.Width,SystemParameters.WorkArea.Width);
         command=Find<TextBox>("Command"); model=Find<TextBox>("Model"); pad=Find<TextBox>("Pad");
@@ -55,16 +56,25 @@ partial class Freefall {
             if(e.Key==Key.F8 && !e.IsRepeat){Toggle();e.Handled=true;}
         };
         target.Click+=(o,e)=>Targets();
-        InitMic();
+        w.SourceInitialized+=(o,e)=>{
+            // Windows 11 paints the title bar to match. Older versions ignore it.
+            int dark=1,caption=0x22130B;var hwnd=new System.Windows.Interop.WindowInteropHelper(w).Handle;
+            DwmSetWindowAttribute(hwnd,20,ref dark,4);DwmSetWindowAttribute(hwnd,35,ref caption,4);
+        };
+        Btn("SettingsToggle").Click+=(o,e)=>{
+            var panel=Find<Border>("SettingsPanel");
+            panel.Visibility=panel.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+        };
+        InitMic();InitAgent();model.Text="auto";
         Btn("TestMic").Click+=(o,e)=>TestMicrophone();
-        engine.Click+=(o,e)=>Menu(engine,new[]{"Offline commands",Codex,"Ollama","LM Studio","OpenAI","OpenRouter"},s=>{
-            service=s;model.Clear();if(s==Codex)model.Text="default";
-            if(handsFree)action=s=="Offline commands"?"Preview":"Adaptive";
+        engine.Click+=(o,e)=>Menu(engine,AgentMode?new[]{Free,"LM Studio","OpenRouter","OpenAI","Offline commands"}:new[]{"Offline commands",Free,"Ollama","LM Studio","OpenRouter","OpenAI",Codex},s=>{
+            service=s;model.Clear();if(s==Codex||s==Free)model.Text=s==Free?"auto":"default";
+            if(handsFree && (action!="Agent" || s=="Offline commands"))action=s=="Offline commands"?"Preview":"Adaptive";
             if(s=="Offline commands"&&action=="Adaptive")action="Preview";
             Refresh();
         });
-        mode.Click+=(o,e)=>Menu(mode,handsFree?new[]{"Hands-free","Adaptive"}:new[]{"Preview","Guide","Background","Adaptive"},s=>{
-            if(s=="Adaptive"&&service=="Offline commands"){service=Codex;model.Text="default";}
+        mode.Click+=(o,e)=>Menu(mode,handsFree?new[]{"Agent","Adaptive","Hands-free"}:new[]{"Preview","Guide","Background","Adaptive"},s=>{
+            if(s=="Adaptive"&&service=="Offline commands" || s=="Agent"&&(service=="Offline commands"||service==Codex)){service=Free;model.Text="auto";}
             if(s=="Hands-free"){service="Offline commands";model.Clear();}
             action=s;Refresh();
         });
@@ -76,11 +86,11 @@ partial class Freefall {
         }
         Btn("Help").Click+=(o,e)=>{
             Stop();
-            MessageBox.Show(w,HelpText,"Freefall Voice • Quick guide");
+            MessageBox.Show(w,HelpText,"Freefall help");
         };
-        w.Closing+=(o,e)=>{closing=true;Stop();Cancel();};
+        w.Closing+=(o,e)=>{closing=true;CloseAgent();Stop();Cancel();};
         // A local startup preference selects the mode, never starts a session.
-        if(File.Exists(Path.Combine(Base,"start-adaptive.txt"))){action="Adaptive";service=Codex;model.Text="default";}
+        if(File.Exists(Path.Combine(Base,"start-adaptive.txt"))){action="Adaptive";service=Free;model.Text="auto";}
         Refresh();
     }
     void Menu(Button b,IEnumerable<string> labels,Action<string> choose) {
@@ -89,7 +99,7 @@ partial class Freefall {
     }
     void ShowMenu(Button button,IEnumerable<KeyValuePair<string,Action>> items) {
         var m=new ContextMenu{PlacementTarget=button,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
-            FontFamily=w.FontFamily,FontWeight=FontWeights.Bold,FontSize=16,MinWidth=button.ActualWidth,MaxHeight=360};
+            FontFamily=w.FontFamily,FontSize=15,Foreground=Ink,MinWidth=button.ActualWidth,MaxHeight=360};
         foreach(var pair in items) {
             var option=new MenuItem{Header=pair.Key,Padding=new Thickness(10)};
             Action choose=pair.Value;
@@ -99,7 +109,7 @@ partial class Freefall {
     }
     void Targets(){
         var items=new List<KeyValuePair<string,Action>>();
-        items.Add(new KeyValuePair<string,Action>("My desktop",()=>ChooseDesktop(true)));
+        items.Add(new KeyValuePair<string,Action>("My desktop",()=>{ChooseDesktop(true);action="Agent";service=Free;model.Text="auto";Refresh();}));
         items.Add(new KeyValuePair<string,Action>("Practice pad",()=>ChooseDesktop(false)));
         int myId=Process.GetCurrentProcess().Id;
         foreach(var process in Process.GetProcesses()) using(process) {
@@ -118,12 +128,12 @@ partial class Freefall {
         bool practice=app=="";
         Btn("First").Content="Type hello";
         Label("Hint").Text="Try “Freefall, type hello” after starting.";
-        target.Content=(practice?"Practice pad":app.Length>17?app.Substring(0,15)+"…":app)+"   ▾";
+        target.Content=(practice?"Practice pad":app.Length>17?app.Substring(0,15)+"…":app)+"";
         target.ToolTip=practice?"Choose an app":app+"  "+binding.Split(':')[0];
-        engine.Content=practice?"Built-in":(service=="Offline commands"?"Offline":service)+"   ▾";
-        mode.Content=practice?"Practice":action+"   ▾";
+        engine.Content=practice?"Built-in":(service=="Offline commands"?"Offline":service)+"";
+        mode.Content=practice?"Practice":action+"";
         mode.IsEnabled=engine.IsEnabled=!practice;
-        Find<Border>("ModelRow").Visibility=practice || service=="Offline commands" || service==Codex?Visibility.Collapsed:Visibility.Visible;
+        Find<Border>("ModelRow").Visibility=practice || service=="Offline commands" || service==Codex || service==Free?Visibility.Collapsed:Visibility.Visible;
         Btn("Second").Content=practice?"New line":"Scroll down";
         Btn("Third").Content=practice?"Clear pad":"Press tab";
         Label("PadTitle").Text=practice?"Practice pad":"Activity";
@@ -135,13 +145,13 @@ partial class Freefall {
     }
     bool Confirm(bool continuous) {
         if(action=="Adaptive" && (service=="Offline commands" || String.IsNullOrWhiteSpace(model.Text))){
-            pad.Text="Choose ChatGPT (Codex) or enter a vision model ID first.";return false;
+            pad.Text="Choose Free on this PC or enter a vision model ID first.";return false;
         }
         if(action=="Adaptive"){
             string scope=handsFree?"the app in front when you say “Freefall”, “Fallfree” or “Ask”":app;
             string note="Allow Freefall to use the mouse and keyboard in "+scope+" "+(continuous?"until you stop listening?":"for this task?")+
                 "\n\n"+service+" may receive your request, that app’s visible windows, text and controls. Account usage limits or costs may apply. Ordinary steps run automatically and can change your work."+
-                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes. Freefall replies aloud. Wait for LISTENING before speaking again or use STOP while it speaks.":"")+
+                (continuous?"\n\nNearby speech can trigger actions. Follow-ups may include your last verified request in the same window for two minutes. Freefall replies aloud. Wait for Listening before speaking again or use STOP while it speaks.":"")+
                 "\n\nStay with your PC. Press Esc twice during a task to interrupt. Keep a backup of important work.";
             return MessageBox.Show(w,note,"Allow Adaptive control",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK;
         }
@@ -162,6 +172,7 @@ partial class Freefall {
 
     void Toggle(){
         if(ListeningNow){Stop();Cancel();return;}
+        if(AgentMode){OpenAgent();if(allowed)AgentTalk();else talkNext=true;return;}
         if(busy || !Confirm(true))return;
         StartVoice(null);
     }
@@ -220,7 +231,7 @@ partial class Freefall {
         if(busy||paused||directing||pending!="")return;
         Label("Hint").Text="Sound detected. Please repeat your command.";
         if(barText!=null){
-            state.Text="RETRY";
+            state.Text="Retry";
             barText.Text="No action taken";
             lastCaption="";
             caption.Text="Please repeat. Try “Open Brave”.";
@@ -228,19 +239,21 @@ partial class Freefall {
         }
     }
     void Listening(bool on) {
-        Btn("TestMic").Content=testing?"End test":"Test mic";
+        Btn("TestMic").Content=testing?"End test":"Test";
         Btn("TestMic").IsEnabled=testing||(!on&&!busy);
         Btn("Microphone").IsEnabled=!on;
         Find<Grid>("Settings").IsEnabled=!on&&!busy;
         model.IsEnabled=!on&&!busy;
-        Label("Headline").Text=on?"I’m listening!":"Ready when you are!";
-        Label("MicText").Text=on?"STOP LISTENING":"START LISTENING";
+        Label("Headline").Text=on?"Listening":AgentMode?"What would you like done?":"Ready when you are";
+        Label("MicText").Text=on?"Stop":"Talk";
         Label("Hint").Text=on?"Say “Freefall” before each command.":"Try “Freefall, type hello” after starting.";
         if(handsFree)Label("Hint").Text=on?"No wake word needed. Say “stop listening” to finish.":"Try “Open YouTube in Brave”.";
         if(Adaptive)Label("Hint").Text="Say “Freefall” followed by your goal.";
+        if(AgentMode && !on)AgentFields();
+        AgentMic(on);
         Label("Status").Text=on?"Listening":"Mic off";
-        listen.Background=new SolidColorBrush(on?Color.FromRgb(255,177,151):Color.FromRgb(118,223,18));
-        listen.BorderBrush=new SolidColorBrush(on?Color.FromRgb(238,113,89):Color.FromRgb(77,178,9));
+        listen.Background=on?Horizon:Paint("#14FFFFFF");
+        listen.Foreground=on?Ink:Ice;
     }
     void Heard(string text,bool replyAloud=false){
         if(text.Equals("stop listening",StringComparison.OrdinalIgnoreCase)){Stop();Cancel();return;}
@@ -267,6 +280,7 @@ partial class Freefall {
             current.Dispose();
         }
         Listening(false);
+        WarmSpeech();
     }
     void Cancel(){
         CancelDirect();
@@ -287,6 +301,11 @@ partial class Freefall {
     async void Submit(string task,bool spoken,string activeApp=null,string activeBinding=null,bool replyAloud=false,bool question=false){
         task=task.Trim();
         if(testing || busy || closing || task=="")return;
+        if(AgentMode && activeApp==null){
+            command.Clear();OpenAgent();
+            if(allowed)AgentSend(task);else queued=task;
+            return;
+        }
         if(question && (!Adaptive || service!=Codex || !ListeningNow || !spoken))return;
         if(handsFree && activeApp==null){
             if(!spoken){command.Clear();task=Voice.Command(task,1,true);}
@@ -298,7 +317,7 @@ partial class Freefall {
         bool remember=spoken && activeBinding!=null && Adaptive && ListeningNow;
         string request=remember?conversation.Goal(task,activeBinding,goalWindow,DateTime.UtcNow):task;
         if(remember)conversation.Clear();
-        busy=true;stopping=false;run.Content="STOP";
+        busy=true;stopping=false;run.Content="Stop";
         if(replyAloud && !question)Reply("I'm working on it.");
         string spokenAnswer=null;
         bool passed=false;
@@ -366,7 +385,7 @@ partial class Freefall {
             if(replyAloud && !stopping)Reply(spokenAnswer??(passed?"I've checked the result.":"Please check the result on screen."));
             child=null;busy=false;stopping=false;
             Btn("TestMic").IsEnabled=!ListeningNow;
-            run.Content="RUN";
+            run.Content="Start";
             listen.IsEnabled=true;
             Find<Grid>("Settings").IsEnabled=model.IsEnabled=!ListeningNow;
             foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=true;

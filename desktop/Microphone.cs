@@ -175,7 +175,7 @@ partial class Freefall {
         Action update=()=>{
             string shown=microphone;
             if(shown.Length==31&&shown.Contains("(")&&!shown.EndsWith(")"))shown=shown.Substring(0,28)+"…";
-            mic.Content=shown+"   ▾";mic.ToolTip=microphone;
+            mic.Content=shown;mic.ToolTip=microphone;
         };
         update();
         mic.Click+=(o,e)=>Menu(mic,new[]{DefaultMic}.Concat(Microphone.Devices().Keys),name=>{
@@ -205,5 +205,6 @@ partial class Freefall {
         if(input!=null){input.Dispose();input=null;}
         Find<ProgressBar>("Level").Value=0;
         Label("Signal").Text="Mic off";
+        Find<System.Windows.Shapes.Ellipse>("Glow").Opacity=.55;
     }
 }

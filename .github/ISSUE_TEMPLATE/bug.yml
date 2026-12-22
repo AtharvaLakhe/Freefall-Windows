@@ -1,0 +1,42 @@
+name: Something went wrong
+description: Freefall did the wrong thing, got stuck or crashed
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove private screenshots, names and keys before you post. If Freefall acted without asking, use the private security report instead.
+  - type: textarea
+    id: asked
+    attributes:
+      label: What did you ask for?
+      placeholder: Find a hotel in Goa for 10 to 12 January under 4000 rupees
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened instead?
+      description: The steps shown in the bar are helpful. Open them with the three dots.
+    validations:
+      required: true
+  - type: dropdown
+    id: input
+    attributes:
+      label: How did you ask?
+      options: [Typed, Spoken]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Freefall version
+      placeholder: 0.7.0
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windows version and graphics card
+      placeholder: Windows 11 24H2, RTX 4060 8 GB
+    validations:
+      required: true

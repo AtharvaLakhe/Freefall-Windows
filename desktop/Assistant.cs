@@ -76,7 +76,7 @@ partial class Freefall {
             speaker.SpeakAsyncCancelAll();
             input.SuppressPlayback(true);
             playing=speaker.SpeakAsync(phrase);
-            if(state!=null)state.Text="SPEAKING";
+            if(state!=null)state.Text="Speaking";
         }catch(Exception){ // A missing voice or audio output must not disable commands.
             playing=null;
             input.SuppressPlayback(false);

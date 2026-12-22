@@ -1,0 +1,20 @@
+Freefall is MIT licensed. It is based on Freefall by Walid Boulanouar and contributors (MIT).
+https://github.com/walidboulanouar/freefall
+
+Included
+  Python                     PSF License, see runtime\LICENSE.txt
+  Python packages            See runtime\Lib\site-packages\*.dist-info
+  sherpa-onnx                Apache License 2.0, https://github.com/k2-fsa/sherpa-onnx
+  ONNX Runtime               MIT License, https://github.com/microsoft/onnxruntime
+  Rust crates                See runtime\Rust-licenses
+  Hanken Grotesk             SIL Open Font License 1.1, see runtime\fonts\OFL.txt
+
+Downloaded on your PC during setup
+  Parakeet TDT 0.6B v2       NVIDIA, CC BY 4.0. Converted to ONNX int8 by the sherpa-onnx project.
+                             https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+                             https://creativecommons.org/licenses/by/4.0/
+  Silero VAD                 MIT License, https://github.com/snakers4/silero-vad
+  Ollama                     MIT License, https://ollama.com
+  Qwen 3.5                   Apache License 2.0, https://huggingface.co/Qwen/Qwen3.5-4B
+
+These projects do not endorse Freefall. Freefall is not affiliated with OpenAI or its products.

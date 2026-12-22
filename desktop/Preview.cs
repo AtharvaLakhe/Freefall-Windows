@@ -33,8 +33,10 @@ partial class Freefall {
         };
         w.ShowActivated=false;w.ShowInTaskbar=false;w.Left=-8000;w.Top=-8000;
         w.WindowStartupLocation=WindowStartupLocation.Manual;
+        agentPreview=true;
         w.Show();
         save("home");
+        CheckAgent(folder);
         action="Adaptive";service=Codex;model.Text="default";Refresh();
         save("adaptive");
         if(LiveSpeech.Available(SpeechFolder))CheckLive(folder);
@@ -100,6 +102,46 @@ partial class Freefall {
         }
         w.Close();
     }
+    // Agent bar states with sample events. No agent process, screen access or model.
+    void CheckAgent(string folder){
+        Action<string> render=name=>{
+            agentBar.UpdateLayout();
+            var root=(FrameworkElement)agentBar.Content;
+            var bmp=new RenderTargetBitmap((int)Math.Ceiling((root.ActualWidth*zoom/100+12)*2),(int)Math.Ceiling((root.ActualHeight*zoom/100+12)*2),192,192,PixelFormats.Pbgra32);
+            bmp.Render(root);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using(var f=File.Create(Path.Combine(folder,name+".png")))png.Save(f);
+        };
+        OpenAgent();
+        render("agent-allow");
+        AgentSend("Too early");
+        if(working)throw new Exception("A task started before the user allowed control.");
+        Decide(true);
+        render("agent-idle");
+        expanded=true;ShowControls();render("agent-look");expanded=false;ShowControls();
+        agentReady=true;
+        expanded=true;Part<System.Windows.Controls.TextBox>("Box").Text="Book a table for four at 7:30 tonight, best rated Indian place";
+        AgentSend(Part<System.Windows.Controls.TextBox>("Box").Text);
+        foreach(var step in new[]{"Reading the page","Choosing Saffron Yard","Filling in guests and time"})AgentEvent("step",step);
+        render("agent-steps");
+        expanded=false;ShowControls();render("agent-working");
+        solid=35;DressBar();render("agent-clear");solid=82;DressBar();
+        AgentHeard("Make it five people",.9f,true);
+        AgentEvent(new System.Collections.Generic.Dictionary<string,object>{{"e","approve"},{"text","Book Saffron Yard for 5 people tonight at 19:30 under Asha Rao, ₹650 per person."},{"detail","Click “Confirm booking” in Tablefind sample"}});
+        AgentHeard("yes",.95f,true);
+        if(asking!="approve")throw new Exception("A stray yes approved an action.");
+        render("agent-approve");
+        AgentHeard("Approve.",.95f,true);
+        if(asking!="")throw new Exception("Spoken approval was missed.");
+        AgentEvent(new System.Collections.Generic.Dictionary<string,object>{{"e","ask"},{"text","Please sign in to your account on this page."},{"handoff",true}});
+        render("agent-handoff");
+        Decide(true);
+        AgentEvent("done","Booked Saffron Yard, rated 4.7, for 5 people tonight at 19:30 under Asha Rao. The reference is TF-4821.");
+        render("agent-done");
+        if(working || asking!="")throw new Exception("The agent bar did not finish cleanly.");
+        CloseAgent();
+        Console.WriteLine("Agent bar states, consent and spoken approval passed.");
+    }
     void CheckLive(string folder){
         Action<string> render=name=>{
             bar.UpdateLayout();
@@ -137,7 +179,7 @@ partial class Freefall {
                 poll.Tick+=(o,e)=>{if(playing==null || ++ticks>200)wait.Continue=false;};
                 poll.Start();Dispatcher.PushFrame(wait);poll.Stop();
                 ResetConversation();CloseMic();live=null;
-                if(replyAudio.Length<1000 || state.Text!="LISTENING")throw new Exception("Voice reply or listening recovery failed.");
+                if(replyAudio.Length<1000 || state.Text!="Listening")throw new Exception("Voice reply or listening recovery failed.");
                 Console.WriteLine("Spoken clock answer and return to listening passed.");
             }
             Transcript("It's a sunny afternoon.",.98f,true);

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
 using System.IO;
 using System.Diagnostics;
 using System.Text;
@@ -6,146 +8,120 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Globalization;
+using System.Windows.Controls;
 using System.Windows.Threading;
 
-// Run one offline decoder over private pipes. Never write captured audio to files.
+// One offline speech process per session. speech.py finds speech in the raw microphone stream and returns captions.
 sealed class LiveSpeech : IDisposable {
     readonly string folder;
     readonly object gate=new object();
-    Process decoder;
+    Process engine;
     volatile bool closed;
-    internal LiveSpeech(string path){folder=path;}
+    // Loading the model takes about three seconds, so the bar starts it before anyone speaks.
+    internal LiveSpeech(string path){
+        folder=path;
+        engine=Process.Start(new ProcessStartInfo(Path.Combine(folder,"python.exe"),"-I -X utf8 speech.py"){
+            WorkingDirectory=folder,CreateNoWindow=true,UseShellExecute=false,
+            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
+            StandardOutputEncoding=Encoding.UTF8
+        });
+        engine.BeginErrorReadLine();
+    }
     internal static bool Available(string path){
-        return File.Exists(Path.Combine(path,"freefall-speech.exe")) && File.Exists(Path.Combine(path,"base.en.bin"));
+        return File.Exists(Path.Combine(path,"speech.py")) && File.Exists(Path.Combine(path,"python.exe"));
     }
     public void Dispose(){
         lock(gate){
             closed=true;
-            if(decoder!=null){
-                try{if(!decoder.HasExited)decoder.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+            if(engine!=null){
+                try{if(!engine.HasExited)engine.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
             }
         }
     }
-    internal void Run(Stream source,Action ready,Action<string,float,bool> result){
-        var info=new ProcessStartInfo(Path.Combine(folder,"freefall-speech.exe")){
-            WorkingDirectory=folder,CreateNoWindow=true,UseShellExecute=false,
-            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
-            StandardOutputEncoding=Encoding.UTF8
-        };
-        lock(gate){if(closed)return;decoder=Process.Start(info);}
-        using(var p=decoder){
+    internal void Run(Stream source,Action ready,Action<string,float,bool> result,Action<string> note=null){
+        lock(gate)if(closed)return;
+        using(var p=engine){
             try{
-                p.BeginErrorReadLine();
-                if(Response(p)!="ready")throw new IOException("Could not load the local speech model.");
-                if(closed)return;
-                ready();
-                var writer=new BinaryWriter(p.StandardInput.BaseStream);
-                Segment(source,(audio,length,final)=>{
-                    if(closed)return;
-                    if(length==0){result("",0,true);return;}
-                    writer.Write(length/2);writer.Write(audio,0,length);writer.Flush();
-                    var line=Response(p);
-                    if(closed)return;
-                    var parts=line.Split(new[]{' '},3);
-                    if(parts.Length!=3)throw new IOException("Invalid speech response.");
-                    float confidence=Single.Parse(parts[0],CultureInfo.InvariantCulture);
-                    float quiet=Single.Parse(parts[1],CultureInfo.InvariantCulture);
-                    string words=Regex.Replace(parts[2].Trim(),@"\s+"," ");
-                    if(quiet>.65f || words.StartsWith("[") || words.StartsWith("("))words="";
-                    if(final || words!="")result(words,confidence,final);
-                });
+                var json=new JavaScriptSerializer();
+                string line;
+                while((line=p.StandardOutput.ReadLine())!=null && !closed){
+                    var data=json.Deserialize<Dictionary<string,object>>(line);
+                    if(data.ContainsKey("error"))throw new IOException(data["error"].ToString());
+                    if(data.ContainsKey("loading")){
+                        if(note!=null)note("Getting the voice model, "+data["loading"]+"% of "+Convert.ToInt64(data["size"])/1000000+" MB. This happens once.");
+                    }else if(data.ContainsKey("ready")){
+                        ready();
+                        Task.Run(()=>Feed(source,p));
+                    }else result(data["text"].ToString(),1f,(bool)data["final"]);
+                }
             }finally{
                 lock(gate){
-                    decoder=null;
-                    if(!p.HasExited){p.StandardInput.Close();if(!p.WaitForExit(250))p.Kill();}
+                    engine=null;
+                    try{if(!p.HasExited)p.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
                 }
             }
         }
     }
-    static string Response(Process p){
-        var answer=p.StandardOutput.ReadLineAsync();
-        if(!answer.Wait(12000) || answer.Result==null)throw new IOException("Offline speech stopped. Restart listening.");
-        return answer.Result;
-    }
-    // 50 ms blocks with 300 ms of lead-in. Silence ends one command.
-    internal void Segment(Stream stream,Action<byte[],int,bool> decode){
-        const int block=1600,lead=6*block;
-        var audio=new byte[block*500];
-        int used=0,voiced=0,gap=0,lastPreview=0;
-        double floor=12;
-        bool overflow=false;
-        while(!closed){
-            if(stream.Read(audio,used,block)!=block)break;
-            double sum=0,energy=0;
-            for(int i=used;i<used+block;i+=2){
-                int sample=BitConverter.ToInt16(audio,i);
-                sum+=sample;energy+=sample*sample;
-            }
-            double rms=Math.Sqrt(Math.Max(0,energy/800-Math.Pow(sum/800,2)));
-            used+=block;
-            bool sound=rms>Math.Max(38,2.8*floor);
-            if(sound){voiced++;gap=0;}
-            else{
-                gap++;
-                if(voiced==0)floor=.93*floor+.07*Math.Min(rms,360);
-            }
-            if(voiced>0 && gap>=13){
-                if(overflow || voiced<3){if(overflow)decode(audio,0,true);}
-                else decode(audio,used,true);
-                used=voiced=gap=lastPreview=0;overflow=false;
-            }else if(used==audio.Length){
-                // Never execute a cut-off phrase.
-                overflow=true;used=0;
-            }else if(voiced==0 && used>lead){
-                Buffer.BlockCopy(audio,used-lead,audio,0,lead);used=lead;
-            }else if(!overflow && voiced>=4 && gap<4 && used-lastPreview>=14*block){
-                decode(audio,used,false);lastPreview=used;
-            }
-        }
-        Array.Clear(audio,0,audio.Length);
+    void Feed(Stream source,Process p){
+        var block=new byte[1024];
+        try{
+            var pipe=p.StandardInput.BaseStream;
+            while(!closed && source.Read(block,0,block.Length)==block.Length){pipe.Write(block,0,block.Length);pipe.Flush();}
+            p.StandardInput.Close();
+        }catch(IOException){}catch(InvalidOperationException){}
+        Array.Clear(block,0,block.Length);
     }
 }
 
 partial class Freefall {
-    LiveSpeech live;
+    LiveSpeech live,spare;
+    void WarmSpeech(){
+        if(spare!=null || agentPreview || closing || agentBar==null || !LiveSpeech.Available(SpeechFolder))return;
+        try{spare=new LiveSpeech(SpeechFolder);}catch(System.ComponentModel.Win32Exception){}
+    }
+    void CoolSpeech(){if(spare!=null){spare.Dispose();spare=null;}}
     bool testing;
     void TestMicrophone(){
         if(testing){Stop();return;}
         if(busy||directing||ListeningNow)return;
-        if(!LiveSpeech.Available(SpeechFolder)){pad.Text="Extract the full ZIP including runtime/speech to test a microphone.";return;}
+        if(!LiveSpeech.Available(SpeechFolder)){pad.Text="The runtime folder is incomplete. Install Freefall again to use voice.";return;}
         try{
             testing=true;
             run.IsEnabled=command.IsEnabled=false;
             foreach(var k in new[]{"First","Second","Third"})Btn(k).IsEnabled=false;
             StartLocalSpeech();
-            Label("Headline").Text="Testing your mic";
-            Label("MicText").Text="END MIC TEST";
+            Label("Headline").Text="Say something";
+            Label("MicText").Text="End test";
             Label("Status").Text="Testing";
             Report("Say “Open Brave” and pause. This test only shows words.");
         }catch(Exception ex){Stop();pad.Text=ex.GetBaseException().Message;}
     }
     bool ListeningNow { get{return speech!=null || live!=null;} }
-    static readonly string SpeechFolder=Path.Combine(Base,"runtime","speech");
+    static readonly string SpeechFolder=Path.Combine(Base,"runtime");
     void StartLocalSpeech(){
         var mic=new Microphone(microphone);
         input=mic;
-        var worker=new LiveSpeech(SpeechFolder);
+        var worker=spare??new LiveSpeech(SpeechFolder);
+        spare=null;
         live=worker;
-        Listening(true);StartMeter();MicBar(true);
-        barText.Text="Starting local speech…";
+        Listening(true);StartMeter();
+        if(AgentVoice)Part<TextBlock>("Prompt").Text="Starting the microphone";
+        else{MicBar(true);barText.Text="Starting local speech…";}
         Action<Action> post=action=>w.Dispatcher.BeginInvoke(new Action(()=>{
             if(!closing && live==worker)action();
         }));
         Task.Run(()=>{
             string error="Audio stopped. Reconnect your microphone.";
             try{
-                worker.Run(mic,()=>post(()=>{barText.Text=barStatus;Label("Hint").Text="Speak now. Try “Open Brave”.";}),(words,score,final)=>
-                    post(()=>Transcript(words,score,final)));
+                worker.Run(mic,()=>post(()=>{if(AgentVoice){AgentMic(true);return;}barText.Text=barStatus;Label("Hint").Text="Speak now.";}),(words,score,final)=>
+                    post(()=>Transcript(words,score,final)),
+                    text=>post(()=>{if(AgentVoice)Part<TextBlock>("Prompt").Text=text;else if(barText!=null)barText.Text=text;pad.Text=text;}));
             }catch(Exception ex){error=ex.GetBaseException().Message;}
-            post(()=>{Stop();Cancel();pad.Text=mic.Error??error;});
+            post(()=>{Stop();Cancel();pad.Text=mic.Error??error;if(AgentVoice)Part<TextBlock>("Prompt").Text=pad.Text;});
         });
     }
     void Transcript(string words,float score,bool final){
+        if(AgentVoice){AgentHeard(words,score,final);return;}
         if(!final){ShowCaption(words,true);return;}
         if(words.Length==0){RepeatPrompt();if(testing)pad.Text="No clear words. Check mute or try another microphone.";return;}
         ShowCaption(words,false);

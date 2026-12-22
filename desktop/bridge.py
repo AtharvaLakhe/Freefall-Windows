@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 CLIENT = ROOT / "freefall-windows.exe"
 ENGINES = {"Offline demo":"fake", "Offline commands":"offline", "Ollama":"ollama", "LM Studio":"lmstudio", "OpenAI":"openai", "OpenRouter":"openrouter"}
 ENGINES["ChatGPT (Codex)"]="chatgpt"
+ENGINES["Free on this PC"]="ollama"
 MODES = {"Preview":"dry-run", "Guide":"guide", "Background":"background", "Adaptive":"drive"}
 KEYS = {"openai":"OPENAI_API_KEY", "openrouter":"OPENROUTER_API_KEY"}
 PORTS = {"ollama":11434, "lmstudio":1234}
@@ -32,6 +33,8 @@ def options(engine, model, app, mode, task):
         raise ValueError("Start an Adaptive session and approve screen and cursor control first.")
     if vendor=="chatgpt":
         model="default"
+    if engine=="Free on this PC":
+        model="qwen3.5:4b-mtp-q4_K_M"
     if vendor == "fake":
         return "fake:demo", "", "dry-run", "show me a dry run"
     model, app, task = model.strip(), app.strip(), task.strip()

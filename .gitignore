@@ -13,3 +13,7 @@ build/
 target/
 packages/
 runtime/
+/app/
+/out/
+bar.txt
+microphone.txt
