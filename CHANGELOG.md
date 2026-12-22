@@ -5,6 +5,7 @@
 ### Added
 - **Agent.** Give Freefall a job in plain words and it works across your apps and browser until it is done.
 - **Free and local by default.** Runs Qwen 3.5 through Ollama on your PC. No account or key.
+- **Answers you can trust.** Numbers that never appeared on screen are not reported as results.
 - **Approval card.** Sending, booking, buying, paying, deleting and PowerShell commands wait for you. A no lasts for the rest of the task.
 - **Floating bar.** Opens with Ctrl + Alt + Space. Transparency, size, width and position are adjustable and remembered.
 - **Hold to talk.** Hold Ctrl + Alt + Space, speak and let go. Your words appear before they run, and you can correct or cancel them.
