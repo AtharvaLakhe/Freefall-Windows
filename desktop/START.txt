@@ -1,4 +1,4 @@
-Freefall 0.7.0 for Windows x64
+Freefall 0.7.1 for Windows x64
 https://github.com/AtharvaLakhe/Freefall-Windows
 
 This is the portable version. The installer from the same page sets everything up for you.

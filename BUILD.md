@@ -44,7 +44,7 @@ $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.carg
 & $python desktop/stage.py .\app (Split-Path $python) .\packages .\target\release $cargo
 & .\desktop\Build.ps1 -Destination .\app
 Copy-Item desktop\START.txt, desktop\THIRD-PARTY.txt .\app
-& .\desktop\Release.ps1 -App .\app -Out .\out -Version 0.7.0
+& .\desktop\Release.ps1 -App .\app -Out .\out -Version 0.7.1
 ```
 
 `Release.ps1` writes the portable ZIP, the installer and `SHA256SUMS.txt`. It then unpacks the installer's copy and starts it, so a missing file stops the build.

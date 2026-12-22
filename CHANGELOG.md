@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1
+
+### Fixed
+- **Flight searches keep "direct".** The model sometimes dropped the word from its search, so the page listed flights with stops too. Freefall now takes it from what you asked.
+- **Cheapest really means cheapest.** Freefall sorts every flight on the page itself, so it no longer depends on a results tab that often fails to load. If Google advertises a lower fare that is not listed, it tells you.
+
+### Changed
+- Test results are compared with the live page, not only with the agent's own words.
+- New website and README with recordings of real runs.
+
 ## 0.7.0
 
 ### Added

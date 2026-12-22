@@ -1,0 +1,5 @@
+# The shared cross-platform code from the original project. This edition is desktop/.
+clients/** linguist-vendored
+*.webp binary
+*.woff2 binary
+*.mp4 binary

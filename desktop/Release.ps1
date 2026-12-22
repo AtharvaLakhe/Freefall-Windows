@@ -1,6 +1,6 @@
 # Package a staged app folder: portable ZIP, one-file installer and checksums.
 # App is the output of stage.py plus Build.ps1. See BUILD.md.
-param([Parameter(Mandatory=$true)][string]$App,[Parameter(Mandatory=$true)][string]$Out,[string]$Version='0.7.0')
+param([Parameter(Mandatory=$true)][string]$App,[Parameter(Mandatory=$true)][string]$Out,[string]$Version='0.7.1')
 $ErrorActionPreference='Stop'
 $App=[IO.Path]::GetFullPath($App);$Out=[IO.Path]::GetFullPath($Out)
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
